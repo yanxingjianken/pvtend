@@ -9,14 +9,21 @@ fields. This module fills those rows from the archive instead of leaving them
 missing, so that a composite of high-latitude events averages every event on
 every row.
 
-The rule is exact. Following the meridian through the pole turns the local
-frame by 180°: the box's eastward direction becomes geographic west and its
-northward direction geographic south. A 180° turn is a proper rotation, so
-scalars are unchanged, every horizontal vector component and every first
-horizontal derivative changes sign, and anything built from two such factors
-(the advection cross terms, the second derivatives, the vorticity) is unchanged.
-Nothing is interpolated: each continued row is a copy of a grid row, and the
-rows the box already had are untouched.
+The rule is exact. Every column of the box follows its meridian through the
+pole and continues down the far side at λ+180°, so a scalar is continuous along
+each column. On the far side the column index still increases eastward
+(geographic east at λ+180°) while the row index now increases southward, so the
+box's local frame there is (east, south): a reflection of the geographic frame
+in its y axis, not a rotation. A stored quantity therefore changes sign on the
+far side exactly when it carries an odd number of y factors: the meridional wind
+and every ``v_*`` component, every first ``y`` derivative (``*_dy``) and the
+mixed derivative ``*_dx_dy``. The zonal wind and every ``u_*`` component, the
+``x`` derivatives, ``*_dx_dx``, ``*_dy_dy``, the advection products
+(``u·∂q/∂x``, ``v·∂q/∂y``, ``ω·∂q/∂p``) and scalars are unchanged. Physical
+scalars (PV, θ, ...) are stored as their geographic values. The columns are not
+reversed: reversing them would break the continuity of every column at the
+pole. Nothing is interpolated: each continued row is a copy of a grid row, and
+the rows the box already had are untouched.
 
 The continuation needs a grid row on the pole and an even number of longitudes
 (so that λ+180° is a grid column); both archives this pipeline reads have them.
@@ -32,7 +39,6 @@ from dataclasses import dataclass
 import numpy as np
 
 _PRODUCT = re.compile(r"^[uvw](_[a-z0-9]+)*_pv_")
-_SECOND_DERIVATIVE = ("_dx_dx", "_dy_dy", "_dx_dy")
 
 
 @dataclass
@@ -65,6 +71,11 @@ def plan_continuation(
     dlat: float,
 ) -> PolarContinuation | None:
     """Plan the rows past the pole of one patch, or ``None`` if there are none.
+
+    The planned rows are copies of the grid rows at the mirrored latitudes on
+    the antimeridian. Their local frame is (east, south), a mirror image of the
+    geographic frame, so a field read onto them changes sign when
+    :func:`negates_across_pole` says so.
 
     Args:
         lat_all: The archive's latitude axis, in its own order.
@@ -105,21 +116,22 @@ def plan_continuation(
 def negates_across_pole(key: str) -> bool:
     """Whether a stored field changes sign on the rows past the pole.
 
-    Rank-1 horizontal quantities do: the wind components (``u``, ``v`` and every
-    ``u_*``/``v_*`` component, rotational, divergent, harmonic, the inversion
-    pieces) and the first horizontal derivatives (``*_dx``, ``*_dy``). Products
-    of two of them (the ``u_*_pv_*_dx`` cross terms), second derivatives and
-    scalars do not. Vertical (``_dp``) and time (``_dt``) derivatives are
-    scalars here.
+    The far-side frame is (east, south), the geographic frame reflected in its
+    y axis, so a field changes sign when it carries an odd number of y factors.
+    The meridional wind ``v`` and every ``v_*`` component (rotational, divergent,
+    harmonic, the inversion pieces) count one, as does each ``_dy`` derivative.
+    Hence ``v``, ``v_*``, ``*_dy`` and ``*_dx_dy`` change sign, while ``u``,
+    ``u_*``, ``*_dx``, ``*_dx_dx``, ``*_dy_dy`` and scalars do not. The
+    advection products (``u_*_pv_*_dx``, ``v_*_pv_*_dy``, ``w_*_pv_*_dp``) carry
+    an even count and do not change sign. Vertical (``_dp``) and time (``_dt``)
+    derivatives are scalars here.
     """
     k = key[:-3] if key.endswith("_3d") else key
     if _PRODUCT.match(k):
         return False
-    if k in ("u", "v") or k.startswith(("u_", "v_")):
-        return True
-    if k.endswith(("_dx", "_dy")) and not k.endswith(_SECOND_DERIVATIVE):
-        return True
-    return False
+    tokens = k.split("_")
+    n_y = int(tokens[0] == "v") + tokens.count("dy")
+    return n_y % 2 == 1
 
 
 def geographic_latitude(lat_vec: np.ndarray) -> np.ndarray:

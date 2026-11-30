@@ -250,8 +250,10 @@ def crop_to_patch(
         cols: Engine column for each patch column, ``(xp,)`` for every row or
             ``(yp, xp)`` row by row -- the rows past the pole read the
             antimeridian.
-        sign: Optional factor per row, ``-1`` on the rows past the pole for a
-            horizontal vector component.
+        sign: Optional factor per row, ``-1`` on the rows past the pole for the
+            meridional wind component: the far-side frame is (east, south), a
+            mirror image of the geographic frame (see
+            :func:`pvtend.polar.negates_across_pole`).
 
     Rows the patch has and the hemisphere does not are NaN.
     """

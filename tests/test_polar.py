@@ -13,21 +13,25 @@ from pvtend.polar import (
 
 
 class TestSignRule:
+    """The far-side frame is (east, south): odd counts of y factors change sign."""
+
     @pytest.mark.parametrize("key", [
-        "u", "v", "u_3d", "u_bar", "v_anom_3d", "u_rot", "v_rot_anom", "u_div_adiabatic",
-        "v_har_anom", "u_rot_anom_ppvi_upper_p_3d", "v_rot_anom_residual_ppvi",
-        "u_rot_anom_sph_3d", "pv_bar_dx", "pv_anom_dy_3d", "pv_total_dx", "pv_dx_3d",
+        "v", "v_anom_3d", "v_rot_anom", "v_har_anom", "v_rot_anom_residual_ppvi",
+        "pv_anom_dy_3d", "pv_total_dy", "pv_dx_dy", "pv_total_dx_dy_3d",
+        "u_dy", "v_dx",
     ])
-    def test_vector_components_and_first_derivatives_negate(self, key):
+    def test_odd_number_of_y_factors_negates(self, key):
         assert negates_across_pole(key)
 
     @pytest.mark.parametrize("key", [
+        "theta", "theta_dot", "pv_bar_dp", "pv_anom_dt", "pv_dx_dx_3d", "pv_dy_dy",
+        "u", "u_3d", "u_bar", "u_rot", "u_div_adiabatic", "u_rot_anom_ppvi_upper_p_3d",
+        "u_rot_anom_sph_3d", "pv_bar_dx", "pv_total_dx", "pv_dx_3d",
+        "u_anom_pv_bar_dx_3d", "v_bar_pv_anom_dy", "u_div_adiabatic_pv_anom_dx",
         "pv", "pv_anom_3d", "z", "t", "q", "w", "w_anom", "w_adiabatic_3d", "Q",
-        "theta", "theta_dot", "pv_bar_dp", "pv_anom_dt", "pv_dx_dx_3d", "pv_dx_dy",
-        "pv_dy_dy", "u_anom_pv_bar_dx_3d", "v_bar_pv_anom_dy", "u_div_adiabatic_pv_anom_dx",
-        "w_anom_pv_bar_dp", "u_rot_anom_pv_bar_dx_3d", "pv_split_mask_3d", "phi_3d", "z_m_3d",
+        "w_anom_pv_bar_dp", "pv_split_mask_3d", "phi_3d", "z_m_3d", "v_dy",
     ])
-    def test_scalars_products_and_second_derivatives_do_not(self, key):
+    def test_even_number_of_y_factors_does_not(self, key):
         assert not negates_across_pole(key)
 
 
@@ -71,3 +75,63 @@ def test_geographic_latitude_and_far_rows():
     lat_vec = np.array([np.nan, 60.0, 88.5, 90.0, 91.5, 100.5])
     np.testing.assert_allclose(geographic_latitude(lat_vec)[1:], [60.0, 88.5, 90.0, 88.5, 79.5])
     np.testing.assert_array_equal(far_side_rows(lat_vec), [False, False, False, False, True, True])
+
+
+def test_far_side_fields_match_finite_differences_on_the_patch():
+    """Analytic fields on the sphere, patch at 75 N cut by the extractor.
+
+    On the rows past the pole, the stored x, y and mixed derivatives and the
+    stored winds of a gradient field must equal finite differences of the
+    stored scalars taken on the patch grid itself.
+    """
+    import pandas as pd
+    import xarray as xr
+
+    import pvtend.tendency as T
+
+    a = 6.371e6
+    lat = np.arange(90.0, -90.01, -1.5)
+    lon = np.arange(0.0, 360.0, 1.5)
+    P, L = np.meshgrid(np.deg2rad(lat), np.deg2rad(lon), indexing="ij")
+    fields = {
+        # smooth on the sphere: x^2 - y^2 + y + z and a second scalar chi
+        "f": np.cos(P)**2 * np.cos(2*L) + np.cos(P) * np.sin(L) + np.sin(P),
+        "f_dx": (-2*np.cos(P)*np.sin(2*L) + np.cos(L)) / a,
+        "f_dy": (-2*np.cos(P)*np.sin(P)*np.cos(2*L) - np.sin(P)*np.sin(L) + np.cos(P)) / a,
+        "f_dx_dy": 2*np.sin(P)*np.sin(2*L) / a**2,
+        "chi": np.cos(P)*np.cos(L) + np.sin(P)**2 + np.cos(P)*np.sin(P)*np.sin(L),
+        "u": (-np.sin(L) + np.sin(P)*np.cos(L)) / a,
+        "v": (-np.sin(P)*np.cos(L) + 2*np.sin(P)*np.cos(P) + np.cos(2*P)*np.sin(L)) / a,
+    }
+    ts = pd.Timestamp("2000-01-01")
+    dims = ("valid_time", "pressure_level", "latitude", "longitude")
+    ds = xr.Dataset({k: (dims, x[None, None]) for k, x in fields.items()},
+                    coords=dict(valid_time=[ts], pressure_level=[250],
+                                latitude=lat, longitude=lon))
+    grid = T._GridInfo(lat, lon, 30.0, 60.0)
+    grid.lat_desc = True
+    ilat = int(np.argmin(abs(lat - 75.0)))
+    en, es = min(grid.LAT_PAD, ilat), min(grid.LAT_PAD, lat.size - 1 - ilat)
+    lat_vec = T._patch_lat1d_full(ds, ilat, grid, en, es)
+    cube = T._extract_cube_with_pads3d(ds, list(fields), ts, ilat, 20, [250], grid, en, es)
+    c = {k: x[0] for k, x in cube.items()}
+
+    d = np.deg2rad(1.5)
+    cos = np.cos(np.deg2rad(geographic_latitude(lat_vec)))[:, None]
+
+    def fdx(x):
+        return (np.roll(x, -1, 1) - np.roll(x, 1, 1)) / (2 * a * cos * d)
+
+    def fdy(x):  # patch rows ascend in nominal latitude
+        return (np.roll(x, -1, 0) - np.roll(x, 1, 0)) / (2 * a * d)
+
+    rows = np.where(far_side_rows(lat_vec))[0][1:-1]
+    assert rows.size >= 5
+    sl = (rows[:, None], np.arange(1, c["f"].shape[1] - 1)[None, :])
+    pairs = {"f_dx": (c["f_dx"], fdx(c["f"])), "f_dy": (c["f_dy"], fdy(c["f"])),
+             "f_dx_dy": (c["f_dx_dy"], fdy(fdx(c["f"]))),
+             "u": (c["u"], fdx(c["chi"])), "v": (c["v"], fdy(c["chi"]))}
+    for key, (stored, fd) in pairs.items():
+        s, f = stored[sl].ravel(), fd[sl].ravel()
+        assert np.corrcoef(s, f)[0, 1] > 0.9999, key
+        assert np.max(abs(s - f)) < 2e-3 * np.max(abs(f)), key

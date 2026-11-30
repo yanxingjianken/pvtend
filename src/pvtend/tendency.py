@@ -1136,8 +1136,9 @@ def _qg_diabatic_adiabatic_on_patch(
         w_em_diabatic_nh, lat_nh_asc, lon_nh, plevs_pa)
 
     # Extract patch from full NH solutions. A patch row past the pole reads
-    # the mirrored latitude on the antimeridian; its wind components change
-    # sign there (the frame turns by 180 degrees through the pole).
+    # the mirrored latitude on the antimeridian; the far-side frame is
+    # (east, south), so only the meridional component changes sign there
+    # (see polar.negates_across_pole).
     lat_geo_v = geographic_latitude(lat_v)
     far_v = far_side_rows(lat_v)
     lat_idx = np.array([np.argmin(np.abs(lat_nh_asc - la))
@@ -1149,20 +1150,20 @@ def _qg_diabatic_adiabatic_on_patch(
                        lon_idx_near[None, :])
     sign_v = np.where(far_v, -1.0, 1.0)[None, :, None]
 
-    def _take(nh, vector):
+    def _take(nh, meridional):
         out = nh[:, lat_idx[:, None], col_idx]
-        return out * sign_v if vector else out
+        return out * sign_v if meridional else out
 
     od       = _take(od_nh, False)
     wqm_sv   = _take(w_qg_diabatic_nh, False)
     wem_sv   = _take(w_em_diabatic_nh, False)
-    udm_sv   = _take(udm_nh, True)
+    udm_sv   = _take(udm_nh, False)
     vdm_sv   = _take(vdm_nh, True)
-    udd_sv   = _take(udd_nh, True)
+    udd_sv   = _take(udd_nh, False)
     vdd_sv   = _take(vdd_nh, True)
-    udqm_sv  = _take(udqm_nh, True)
+    udqm_sv  = _take(udqm_nh, False)
     vdqm_sv  = _take(vdqm_nh, True)
-    udem_sv  = _take(udem_nh, True)
+    udem_sv  = _take(udem_nh, False)
     vdem_sv  = _take(vdem_nh, True)
 
     # --- Unpack & store ---
@@ -1666,9 +1667,11 @@ def _extract_cube_with_pads3d(ds, varnames, ts, ilat, ilon, levels, grid,
         out[v] = buf
 
     # The rows past the pole: each is the grid row at the mirrored latitude on
-    # the antimeridian, copied for a scalar and negated for a horizontal vector
-    # component or first derivative (the frame turns by 180 degrees through
-    # the pole). Nothing is interpolated and the rows above are untouched.
+    # the antimeridian. The far-side frame is (east, south), a mirror image of
+    # the geographic frame, so a field with an odd number of y factors (v_*,
+    # *_dy, *_dx_dy) is negated and every other field is copied (see
+    # polar.negates_across_pole). Nothing is interpolated and the rows above
+    # are untouched.
     plan = plan_continuation(ds.latitude.values, nlon, grid.LAT_PAD,
                              eff_north, eff_south, grid.dlat)
     if plan is not None:
@@ -2447,8 +2450,9 @@ class TendencyComputer:
         # ── Crop hemisphere (nlat_nh, nlon) → event patch (yp, xp) ──
         # Rows by geographic latitude, columns by the same circular index walk
         # the base patch was cut with, mapped into the engine's column order;
-        # a row past the pole reads the antimeridian and its wind components
-        # change sign (the frame turns by 180 degrees through the pole).
+        # a row past the pole reads the antimeridian. The far-side frame is
+        # (east, south), so only the meridional wind changes sign there (see
+        # polar.negates_across_pole).
         lat_geo = geographic_latitude(lat_vec)
         far = far_side_rows(lat_vec)
         row_for = sph.patch_row_index(lat_geo, axes.lat_nh, axes.dlat)
@@ -2485,7 +2489,7 @@ class TendencyComputer:
 
         def _crop_global(field, vector=False, cart=None, component=0):
             out = sph.crop_to_patch(hi.northern(field), row_for, cols,
-                                    sign if vector else None)
+                                    sign if (vector and component == 1) else None)
             return _pole_fill(out, cart, component) if vector else out
 
         def _crop_nh(field):

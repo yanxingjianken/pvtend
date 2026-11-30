@@ -71,7 +71,7 @@ class TestCrop:
         np.testing.assert_array_equal(out[0, 2], 90000.0 + np.array([350, 355, 0, 5, 10]))
         np.testing.assert_array_equal(out[0, 5], 75000.0 + np.array([350, 355, 0, 5, 10]))
 
-    def test_rows_past_the_pole_read_the_antimeridian_and_change_sign(self):
+    def test_rows_past_the_pole_read_the_antimeridian_and_take_the_sign(self):
         """A row at nominal 95 N is the grid row at 85 N, half a turn away."""
         field = (self.LAT_NH[:, None] * 1000.0 + self.LON[None, :])[None]
         lat_vec = np.array([100.0, 95.0, 90.0, 85.0])          # north first
@@ -84,13 +84,13 @@ class TestCrop:
         cols = np.where(past[:, None], far[None, :], near[None, :])
         sign = np.where(past, -1.0, 1.0)
         scalar = sph.crop_to_patch(field, row_for, cols)
-        vector = sph.crop_to_patch(field, row_for, cols, sign)
+        meridional = sph.crop_to_patch(field, row_for, cols, sign)
         # 80 N at longitudes 180, 185, 190 -- the far side of 0, 5, 10.
         np.testing.assert_array_equal(scalar[0, 0], 80000.0 + np.array([180, 185, 190]))
-        np.testing.assert_array_equal(vector[0, 0], -scalar[0, 0])
+        np.testing.assert_array_equal(meridional[0, 0], -scalar[0, 0])
         # The rows this side of the pole are untouched by either.
         np.testing.assert_array_equal(scalar[0, 3], 85000.0 + np.array([0, 5, 10]))
-        np.testing.assert_array_equal(vector[0, 3], scalar[0, 3])
+        np.testing.assert_array_equal(meridional[0, 3], scalar[0, 3])
 
     def test_off_grid_row_is_unmatched(self):
         row_for = sph.patch_row_index(np.array([42.0, 40.0]), self.LAT_NH, 5.0)
