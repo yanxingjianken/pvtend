@@ -4,8 +4,12 @@ The six basis fields:
     Φ₁ = q'                      (PV anomaly — intensification)
     Φ₂ = ∂q/∂x                   (zonal gradient — zonal propagation)
     Φ₃ = ∂q/∂y                   (meridional gradient — meridional propagation)
-    Φ₄ = ∂²q/∂x∂y                (cross-derivative — shear deformation)
-    Φ₅ = ∂²q/∂x² − ∂²q/∂y²      (normal strain deformation)
+    Φ₄ = ∂²q/∂x∂y                (cross-derivative deformation)
+    Φ₅ = ∂²q/∂x² − ∂²q/∂y²      (diagonal-difference deformation)
+
+Φ₄ and Φ₅ are both strain patterns: for a circular Gaussian anomaly their
+coefficients γ₁/2 and γ₂ are the two components of one strain field, with
+axes 45° apart (see :mod:`pvtend.decomposition.projection`).
     Φ₆ = ∂²q/∂x² + ∂²q/∂y²      (Laplacian — diffusion)
 
 Processing order:
@@ -52,8 +56,8 @@ class OrthogonalBasisFields:
         phi_int: Intensification basis (Φ₁).
         phi_dx: Zonal propagation basis (Φ₂).
         phi_dy: Meridional propagation basis (Φ₃).
-        phi_def: Shear deformation basis (Φ₄ = ∂²q/∂x∂y).
-        phi_strain: Normal strain basis (Φ₅ = ∂²q/∂x² − ∂²q/∂y²).
+        phi_def: Cross-derivative deformation basis (Φ₄ = ∂²q/∂x∂y).
+        phi_strain: Second deformation basis (Φ₅ = ∂²q/∂x² − ∂²q/∂y²).
         phi_lap: Laplacian/diffusion basis (Φ₆ = ∂²q/∂x² + ∂²q/∂y²).
         weights: 2D weighting array.
         mask: Boolean mask for valid grid points.
@@ -172,14 +176,14 @@ def compute_quadrupole_basis(
 def compute_strain_basis(
     pv_dx_dx: np.ndarray, pv_dy_dy: np.ndarray,
 ) -> np.ndarray:
-    """Compute normal strain deformation basis: ∂²q/∂x² − ∂²q/∂y².
+    """Compute the second deformation basis: ∂²q/∂x² − ∂²q/∂y².
 
     Parameters:
         pv_dx_dx: ∂²q/∂x² in SI units (PVU/m²).
         pv_dy_dy: ∂²q/∂y² in SI units (PVU/m²).
 
     Returns:
-        Normal strain (PVU/m²).
+        ∂²q/∂x² − ∂²q/∂y² (PVU/m²).
     """
     return np.asarray(pv_dx_dx, dtype=float) - np.asarray(pv_dy_dy, dtype=float)
 
@@ -242,6 +246,7 @@ def _parse_mask_spec(
     *,
     _mask_negative: bool | None = None,
     _mask_threshold: float | None = None,
+    _pn_phi1: float = PRENORM_PHI1,
 ) -> np.ndarray | None:
     """Return a boolean mask from the ``mask`` parameter.
 
@@ -250,6 +255,8 @@ def _parse_mask_spec(
         phi_int_s: Pre-normalized + smoothed Φ₁ field.
         _mask_negative: Deprecated ``mask_negative`` kwarg (for shim).
         _mask_threshold: Deprecated ``mask_threshold`` kwarg (for shim).
+        _pn_phi1: The pre-normalization factor actually applied to q' to
+            form ``phi_int_s``; an SI threshold is multiplied by it.
 
     Returns:
         Boolean 2-D array (True = include), or *None* for no PV masking.
@@ -290,7 +297,7 @@ def _parse_mask_spec(
             )
         op_str, val_str = m.groups()
         thr_si = float(val_str)
-        thr_pn = thr_si * PRENORM_PHI1  # convert to pre-normalized units
+        thr_pn = thr_si * _pn_phi1  # convert to pre-normalized units
         ops = {"<": np.less, "<=": np.less_equal,
                ">": np.greater, ">=": np.greater_equal}
         return ops[op_str](phi_int_s, thr_pn)
@@ -416,7 +423,8 @@ def compute_orthogonal_basis(
             second-order derivative fallbacks (``∂²q/∂x²``).  Defaults
             to 60.0°N (typical blocking latitude).  Set to 0.0 to
             recover the old equatorial-metric behaviour.
-        apply_lat_weighting: Use cos(lat) weighting.
+        apply_lat_weighting: Use cos(lat) weighting, with lat the absolute
+            latitude ``center_lat + y_rel``.
         prenorm_mode: ``"auto"`` (default) for per-event runtime
             normalization, or ``"fixed"`` for legacy PRENORM constants.
         pv_anom_prev: PV anomaly q' at dh−1 (the earlier snapshot). If provided,
@@ -576,6 +584,7 @@ def compute_orthogonal_basis(
     pv_mask = _parse_mask_spec(
         _mask_spec, phi_int_s,
         _mask_negative=mask_negative, _mask_threshold=mask_threshold,
+        _pn_phi1=pn[0],
     )
     if pv_mask is not None:
         pv_mask = _select_central_blob(pv_mask, x_rel, y_rel)
@@ -586,7 +595,7 @@ def compute_orthogonal_basis(
     # Step 5: Weights
     X_grid, Y_grid = np.meshgrid(x_rel, y_rel)
     if apply_lat_weighting:
-        weights = np.cos(np.deg2rad(Y_grid))
+        weights = np.cos(np.deg2rad(float(center_lat) + Y_grid))
         weights = np.where(np.isfinite(weights), weights, 0.0)
     else:
         weights = np.ones_like(Y_grid)
