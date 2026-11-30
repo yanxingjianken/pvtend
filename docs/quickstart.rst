@@ -31,10 +31,10 @@ decomposition), and visualise them.
    dq_dt = (q1 - q0) / dt                           # Δq/Δt  [PVU/s]
 
    # ── 3. Second-order derivatives (for the six-basis fields) ───────
-   dq_dxdy = pvtend.ddy(dq_dx, dy_m)                              # ∂²q/∂x∂y  (Φ₄ shear)
+   dq_dxdy = pvtend.ddy(dq_dx, dy_m)                              # ∂²q/∂x∂y  (Φ₄)
    dq_dx2  = pvtend.ddx(dq_dx, dx_arr, periodic=False)            # ∂²q/∂x²
    dq_dy2  = pvtend.ddy(dq_dy, dy_m)                              # ∂²q/∂y²
-   strain  = dq_dx2 - dq_dy2                                      # ∂²q/∂x²−∂²q/∂y² (Φ₅ normal strain)
+   strain  = dq_dx2 - dq_dy2                                      # ∂²q/∂x²−∂²q/∂y² (Φ₅)
    laplacian = dq_dx2 + dq_dy2                                    # ∂²q/∂x²+∂²q/∂y² (Φ₆ Laplacian)
 
    # ── 4. Visualise (3 rows × 3 columns) ────────────────────────────
@@ -100,8 +100,8 @@ the reconstruction with the original.
    print(f"β  (intensification)     = {result['beta']:.3e} s⁻¹")
    print(f"αx (zonal propagation)   = {result['ax']:.1f} m/s")
    print(f"αy (merid. propagation)  = {result['ay']:.1f} m/s")
-   print(f"γ₁ (shear deformation)   = {result['gamma1']:.3e} m² s⁻¹")
-   print(f"γ₂ (normal strain)       = {result['gamma2']:.3e} m² s⁻¹")
+   print(f"γ₁ (∂²/∂x∂y deformation) = {result['gamma1']:.3e} m² s⁻¹")
+   print(f"γ₂ (∂xx−∂yy deformation) = {result['gamma2']:.3e} m² s⁻¹")
    print(f"σ  (Laplacian/diffusion) = {result['sigma']:.3e} m² s⁻¹")
    print(f"RMSE                     = {result['rmse']:.3e}")
 

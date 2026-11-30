@@ -4,10 +4,22 @@ The projection coefficient formula:
     c_i = <f, Φ̂_i> / <Φ̂_i, Φ̂_i>
 
 For the propagation (αx, αy) and deformation (γ₁, γ₂) coefficients,
-a sign convention is applied so that:
-    - Positive αx/αy → eastward/poleward propagation
-    - Positive γ₁ → AWB (anticyclonic) tilt tendency
-    - Negative γ₁ → CWB (cyclonic) tilt tendency
+a sign convention is applied so that positive αx/αy means
+eastward/poleward propagation and the deformation part of the tendency is
+``q_t,DEF = −γ₁·Φ₄ − γ₂·Φ₅``.
+
+Deformation and tilt. The bases are derivatives of a q' < 0 anomaly, so
+Φ₄ = ∂²q'/∂x∂y is negative along the SW–NE diagonal and
+Φ₅ = ∂²q'/∂x² − ∂²q'/∂y² is negative along the x axis. For a near-circular
+anomaly, negative γ₁ therefore stretches it along SW–NE (AWB-type
+orientation) and positive γ₁ along NW–SE (CWB-type); negative γ₂ stretches
+it zonally. For a circular Gaussian anomaly and the physical-unit
+coefficients returned here, the stretch axis is
+``alpha = 0.5 * atan2(-gamma1 / 2, -gamma2)`` (γ₁/2 and γ₂ are the two
+components of one strain, with axes 45° apart). For any other anomaly shape
+γ does not give the tilt tendency; compute it from the second moments of
+the tendency over the anomaly, θ̇ = ½ Im(Ż/Z) with
+Z = ∫ w (X+iY)² dA and Ż = −∫ q_t (X+iY)² H(−q') dA.
 
 Physical unit recovery:
     coef_physical = coef_raw × PRENORM
@@ -16,8 +28,10 @@ Coefficients:
     β (beta): Intensification rate [s⁻¹]
     αx (ax): Zonal propagation speed [m/s]
     αy (ay): Meridional propagation speed [m/s]
-    γ₁ (gamma1): Shear deformation rate [m² s⁻¹] (>0 = AWB, <0 = CWB)
-    γ₂ (gamma2): Normal strain rate [m² s⁻¹]
+    γ₁ (gamma1): Cross-derivative deformation coefficient [m² s⁻¹]
+        (<0 = SW–NE stretch for q'<0)
+    γ₂ (gamma2): ∂²/∂x² − ∂²/∂y² deformation coefficient [m² s⁻¹]
+        (<0 = zonal stretch for q'<0)
     σ (sigma): Laplacian/diffusion rate [m² s⁻¹]
 """
 
@@ -108,8 +122,11 @@ def project_field(
     Sign convention:
         ax, ay, gamma1, gamma2 are negated relative to the raw inner
         product: ``coeff = -<A, Phi> / <Phi, Phi>``.  This makes
-        positive ax → eastward propagation, positive gamma1 → AWB
-        tendency.  Each returned component field (int, prop, def1,
+        positive ax → eastward propagation, and for a near-circular
+        q' < 0 anomaly negative gamma1 → SW–NE (AWB-type) stretch,
+        positive gamma1 → NW–SE (CWB-type) stretch.  Physical-unit
+        gamma1/gamma2 are the coefficients of the unscaled derivatives
+        (gamma = gamma_raw × prenorm).  Each returned component field (int, prop, def1,
         def2, lap) represents its additive contribution to dq/dt.
         The reconstruction is the sum of all five:
         ``recon = int + prop + def1 + def2 + lap``.

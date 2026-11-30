@@ -663,8 +663,8 @@ weakening:
 1. :math:`\Phi_1 = q'` — PV anomaly (intensification / weakening)
 2. :math:`\Phi_2 = \partial q/\partial x` — Zonal gradient (zonal propagation)
 3. :math:`\Phi_3 = \partial q/\partial y` — Meridional gradient (meridional propagation)
-4. :math:`\Phi_4 = \partial^2 q/\partial x\,\partial y` — Shear deformation (:math:`\gamma_1`)
-5. :math:`\Phi_5 = \partial^2 q/\partial x^2 - \partial^2 q/\partial y^2` — Normal-strain deformation (:math:`\gamma_2`)
+4. :math:`\Phi_4 = \partial^2 q/\partial x\,\partial y` — cross-derivative deformation (:math:`\gamma_1`)
+5. :math:`\Phi_5 = \partial^2 q/\partial x^2 - \partial^2 q/\partial y^2` — second deformation pattern (:math:`\gamma_2`); for a circular Gaussian anomaly :math:`\gamma_1/2` and :math:`\gamma_2` are the two components of one strain, with axes 45° apart
 6. :math:`\Phi_6 = \partial^2 q/\partial x^2 + \partial^2 q/\partial y^2` — Laplacian dispersion (:math:`\sigma`)
 
 The projection coefficients :math:`\beta, a_x, a_y, \gamma_1, \gamma_2, \sigma`
