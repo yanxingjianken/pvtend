@@ -32,7 +32,7 @@ Coefficients:
         (<0 = SW–NE stretch for q'<0)
     γ₂ (gamma2): ∂²/∂x² − ∂²/∂y² deformation coefficient [m² s⁻¹]
         (<0 = zonal stretch for q'<0)
-    σ (sigma): Laplacian/diffusion rate [m² s⁻¹]
+    σ (sigma): Laplacian/diffusion rate [m² s⁻¹], 0 for a basis without the Laplacian
 """
 
 from __future__ import annotations
@@ -108,7 +108,7 @@ def project_field(
 
     Parameters:
         field2d: 2D tendency field in SI units.
-        basis: Orthogonal basis container (6 bases).
+        basis: Orthogonal basis container (5 bases, or 6 with the Laplacian).
         apply_smoothing: Smooth tendency before projection.
         smoothing_deg: Smoothing FWHM (degrees).  Default 3.0°.
         smoothing_method: 'gaussian' or 'fourier'.

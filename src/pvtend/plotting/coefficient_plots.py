@@ -1,6 +1,6 @@
 """Time series and lifecycle plots of decomposition coefficients.
 
-Plots β(t), αx(t), αy(t), γ₁(t), γ₂(t), σ(t) curves for onset/peak/decay stages.
+Plots β(t), αx(t), αy(t), γ₁(t), γ₂(t) and, if given, σ(t) for onset/peak/decay stages.
 """
 
 from __future__ import annotations
@@ -9,6 +9,18 @@ from typing import Dict, Sequence
 import numpy as np
 import matplotlib.pyplot as plt
 
+_KEYS = ("beta", "ax", "ay", "gamma1", "gamma2", "sigma")
+
+
+def _label_hours(axes: np.ndarray, xlabel: str) -> None:
+    """Label the hours under the lowest visible panel of each column."""
+    for column in axes.T:
+        for ax in column[::-1]:
+            if ax.get_visible():
+                ax.set_xlabel(xlabel, fontsize=10)
+                ax.tick_params(labelbottom=True)
+                break
+
 
 def plot_coefficient_curves(
     dh_values: np.ndarray,
@@ -16,7 +28,7 @@ def plot_coefficient_curves(
     *,
     labels: Dict[str, str] | None = None,
     colors: Dict[str, str] | None = None,
-    title: str = "Six-Basis Decomposition Coefficients",
+    title: str = "Decomposition Coefficients",
     figsize: tuple[float, float] = (16, 10),
     xlabel: str = "Hours relative to event",
     zero_line: bool = True,
@@ -26,7 +38,8 @@ def plot_coefficient_curves(
     Parameters:
         dh_values: Hour offsets (x-axis).
         coefficients: Dict with keys 'beta', 'ax', 'ay', 'gamma1',
-            'gamma2', 'sigma', each an array of length len(dh_values).
+            'gamma2' and optionally 'sigma', each an array of length
+            len(dh_values). A missing one leaves its panel empty.
         labels: Custom axis labels for each coefficient.
         colors: Custom colors for each coefficient.
         title: Figure title.
@@ -57,9 +70,8 @@ def plot_coefficient_curves(
     colors = colors or default_colors
 
     fig, axes = plt.subplots(2, 3, figsize=figsize, sharex=True)
-    keys = ["beta", "ax", "ay", "gamma1", "gamma2", "sigma"]
 
-    for ax, key in zip(axes.flat, keys):
+    for ax, key in zip(axes.flat, _KEYS):
         if key not in coefficients:
             ax.set_visible(False)
             continue
@@ -72,8 +84,7 @@ def plot_coefficient_curves(
         ax.axvline(0, color="gray", ls=":", lw=0.6, alpha=0.4)
         ax.grid(True, alpha=0.3)
 
-    for ax in axes[-1]:
-        ax.set_xlabel(xlabel, fontsize=10)
+    _label_hours(axes, xlabel)
 
     fig.suptitle(title, fontsize=13)
     fig.tight_layout()
@@ -99,11 +110,13 @@ def plot_multi_variant_curves(
         Matplotlib Figure.
     """
     fig, axes = plt.subplots(2, 3, figsize=figsize, sharex=True)
-    keys = ["beta", "ax", "ay", "gamma1", "gamma2", "sigma"]
     ylabels = [r"$\beta$", r"$\alpha_x$", r"$\alpha_y$",
                r"$\gamma_1$", r"$\gamma_2$", r"$\sigma$"]
 
-    for ax, key, ylabel in zip(axes.flat, keys, ylabels):
+    for ax, key, ylabel in zip(axes.flat, _KEYS, ylabels):
+        if not any(key in coeffs for coeffs in variant_coefficients.values()):
+            ax.set_visible(False)
+            continue
         for vname, coeffs in variant_coefficients.items():
             if key in coeffs:
                 ax.plot(dh_values, coeffs[key], "o-", label=vname,
@@ -113,8 +126,7 @@ def plot_multi_variant_curves(
         ax.legend(fontsize=8)
         ax.grid(True, alpha=0.3)
 
-    for ax in axes[-1]:
-        ax.set_xlabel("Hours relative to event")
+    _label_hours(axes, "Hours relative to event")
 
     fig.suptitle(title, fontsize=13)
     fig.tight_layout()

@@ -290,7 +290,7 @@ def second_derivs(
     ``method="fd"`` path falls back to repeated finite-difference
     application of :func:`ddx` / :func:`ddy` on a uniform lat-lon grid.
 
-    The output triple is what downstream basis projections (six-basis
+    The output triple is what downstream basis projections (five-basis
     decomposition, gamma/tilt diagnostics) consume, and is now stored
     alongside the primary diagnostic in event NPZs.
 

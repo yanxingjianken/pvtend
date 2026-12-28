@@ -20,7 +20,6 @@ from typing import Callable, Sequence
 
 import numpy as np
 import matplotlib.pyplot as plt
-from matplotlib.gridspec import GridSpec
 
 from pvtend import compute_orthogonal_basis, project_field
 from pvtend.decomposition.smoothing import gaussian_smooth_nan
@@ -175,6 +174,7 @@ def plot_var(
     vmax: float | None = None,
     use_sig_mask: bool = True,
     mask: str | bool | None = "< 0",
+    include_lap: bool = True,
 ) -> dict:
     """Composite + bootstrap plot for any variable(s).
 
@@ -190,7 +190,9 @@ def plot_var(
         dh: Lifecycle hour offset.
         level: ``"wavg"`` or int hPa.
         projection: If ``True``, add the projection onto the bases built from
-            the composite PV anomaly and its derivatives (INT/PRP/DEF₁/DEF₂/LAP/Resid).
+            the composite PV anomaly and its derivatives: intensification (INT),
+            propagation (PRP), the two deformations (DEF₁, DEF₂), the Laplacian (LAP)
+            or, without it, the sum of the parts, and the residual.
         smooth_deg: Gaussian smoothing FWHM (degrees).
         grid_sp: Grid spacing (degrees).
         n_boot: Bootstrap resamples.
@@ -203,6 +205,8 @@ def plot_var(
         vmax: Fixed colour-scale max.  When ``None`` (default) the 95th
             percentile of ``|mean|`` is used.  Pass the same value to
             multiple calls to enforce a shared colour range.
+        include_lap: Add the Laplacian as a sixth pattern of the projection.
+            ``False`` projects onto the five patterns.
 
     Returns:
         Result dict with key ``"vmax"`` (the colour-range used) and,
@@ -261,6 +265,7 @@ def plot_var(
             apply_smoothing=True,
             smoothing_deg=smooth_deg,
             grid_spacing=grid_sp,
+            include_lap=include_lap,
         )
 
         if use_sig_mask:
@@ -272,15 +277,16 @@ def plot_var(
         print(
             f"  Projection (sig-only): "
             f"β={proj['beta']:.3e}  αx={proj['ax']:.3f}  "
-            f"αy={proj['ay']:.3f}  γ₁={proj['gamma1']:.3e}  γ₂={proj['gamma2']:.3e}  σ={proj['sigma']:.3e}"
+            f"αy={proj['ay']:.3f}  γ₁={proj['gamma1']:.3e}  γ₂={proj['gamma2']:.3e}"
+            + (f"  σ={proj['sigma']:.3e}" if include_lap else "")
         )
 
     # ── 4. Plot ──
     n_rows = 4 if projection else 1
     fig = plt.figure(
-        figsize=(14 * figsize_scale, 5 * n_rows * figsize_scale),
+        figsize=(14 * figsize_scale, (3.5 * n_rows + 0.8) * figsize_scale), layout="compressed",
     )
-    gs = GridSpec(n_rows, 2, figure=fig, hspace=0.35, wspace=0.25)
+    gs = fig.add_gridspec(n_rows, 2)
 
     if vmax is None:
         vmax = np.nanpercentile(np.abs(mean_fld), 95)
@@ -301,7 +307,7 @@ def plot_var(
     ax0.set_ylabel("Y (deg)")
     ax0.set_xlabel("X (deg)")
     ax0.set_aspect("equal")
-    plt.colorbar(im0, ax=ax0, shrink=0.85)
+    fig.colorbar(im0, ax=ax0, pad=0.02)
 
     # Row 1, right: bootstrap significance
     ax1 = fig.add_subplot(gs[0, 1])
@@ -324,16 +330,16 @@ def plot_var(
     )
     ax1.set_xlabel("X (deg)")
     ax1.set_aspect("equal")
-    plt.colorbar(im1, ax=ax1, shrink=0.85)
+    fig.colorbar(im1, ax=ax1, pad=0.02)
 
     # Projection rows (3×2)
     if projection and proj is not None:
         panels = [
-            ("INT (β · Φ₁)", proj["int"]),
-            ("PRP (αx·Φ₂ + αy·Φ₃)", proj["prop"]),
-            ("DEF₁ (γ₁ · Φ₄)", proj["def1"]),
-            ("DEF₂ (γ₂ · Φ₅)", proj["def2"]),
-            ("LAP (σ · Φ₆)", proj["lap"]),
+            ("INT (β·Φ₁)", proj["int"]),
+            ("PRP (−αx·Φ₂ − αy·Φ₃)", proj["prop"]),
+            ("DEF₁ (−γ₁·Φ₄)", proj["def1"]),
+            ("DEF₂ (−γ₂·Φ₅)", proj["def2"]),
+            ("LAP (σ·Φ₆)", proj["lap"]) if include_lap else ("Sum of the parts", proj["recon"]),
             ("Residual", proj["resid"]),
         ]
         all_abs = np.concatenate([
@@ -347,8 +353,9 @@ def plot_var(
             f"β={proj['beta']:.3e} s⁻¹   "
             f"αx={proj['ax']:.3f} m/s   "
             f"αy={proj['ay']:.3f} m/s   "
-            f"γ₁={proj['gamma1']:.3e}  γ₂={proj['gamma2']:.3e}  σ={proj['sigma']:.3e} m²/s   "
-            f"RMSE/max={proj['rmse']/(np.nanmax(np.abs(mean_fld))+1e-30):.3f}"
+            f"γ₁={proj['gamma1']:.3e}  γ₂={proj['gamma2']:.3e}"
+            + (f"  σ={proj['sigma']:.3e}" if include_lap else "")
+            + f" m²/s   RMSE/max={proj['rmse']/(np.nanmax(np.abs(mean_fld))+1e-30):.3f}"
         )
 
         for idx, (lbl, field) in enumerate(panels):
@@ -368,21 +375,16 @@ def plot_var(
             if col == 0:
                 ax.set_ylabel("Y (deg)")
             ax.set_aspect("equal")
-            plt.colorbar(im, ax=ax, shrink=0.75)
+            fig.colorbar(im, ax=ax, pad=0.02)
 
-        fig.text(
-            0.5, 1 - 1.0 / n_rows - 0.01, coef_txt,
-            ha="center", fontsize=10, fontstyle="italic",
-            transform=fig.transFigure,
-        )
+        fig.supxlabel(coef_txt, fontsize=10, fontstyle="italic")
 
     sign_str = "+" if dh >= 0 else ""
     fig.suptitle(
         f"{stage}  dh={sign_str}{dh}   Level={level_str}   N={N}\n"
         f"Field: {var_label}",
-        fontsize=12, fontweight="bold", y=1.02,
+        fontsize=12, fontweight="bold",
     )
-    fig.tight_layout()
     plt.show()
 
     result = {"vmax": vmax}

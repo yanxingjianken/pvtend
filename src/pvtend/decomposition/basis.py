@@ -1,12 +1,16 @@
-"""Orthogonal six-basis construction for PV tendency decomposition.
+"""Orthogonal five-basis construction for PV tendency decomposition.
 
-The six basis fields, all built from the PV anomaly q':
+The five basis fields, all built from the PV anomaly q':
     Φ₁ = q'                       (intensification)
     Φ₂ = ∂q'/∂x                   (zonal propagation)
     Φ₃ = ∂q'/∂y                   (meridional propagation)
     Φ₄ = ∂²q'/∂x∂y                (cross-derivative deformation)
     Φ₅ = ∂²q'/∂x² − ∂²q'/∂y²      (diagonal-difference deformation)
+
+A sixth field can follow them (``include_lap``):
     Φ₆ = ∂²q'/∂x² + ∂²q'/∂y²      (Laplacian — diffusion)
+It comes last in the orthogonalization, so the first five coefficients are
+the same with and without it.
 
 An anomaly that moves with velocity c without changing shape has the tendency
 −c·∇q'. The climatological PV gradient does not move with it, so it has no
@@ -86,7 +90,7 @@ def _accept_previous_names(func):
 
 @dataclass(frozen=True)
 class OrthogonalBasisFields:
-    """Container for the six orthogonal basis fields.
+    """Container for the five orthogonal basis fields and the optional sixth.
 
     Attributes:
         phi_int: Intensification basis (Φ₁).
@@ -94,7 +98,8 @@ class OrthogonalBasisFields:
         phi_dy: Meridional propagation basis (Φ₃).
         phi_def: Cross-derivative deformation basis (Φ₄ = ∂²q'/∂x∂y).
         phi_strain: Second deformation basis (Φ₅ = ∂²q'/∂x² − ∂²q'/∂y²).
-        phi_lap: Laplacian/diffusion basis (Φ₆ = ∂²q'/∂x² + ∂²q'/∂y²).
+        phi_lap: Laplacian/diffusion basis (Φ₆ = ∂²q'/∂x² + ∂²q'/∂y²);
+            zero if the basis was built without it.
         weights: 2D weighting array.
         mask: Boolean mask for valid grid points.
         x_rel: 1D relative x coordinates.
@@ -137,8 +142,8 @@ class OrthogonalBasisFields:
 
     @property
     def n_bases(self) -> int:
-        """Number of basis fields (always 6)."""
-        return 6
+        """Number of basis fields: 5, or 6 with the Laplacian."""
+        return 6 if np.any(self.phi_lap) else 5
 
 
 def weighted_inner_product(
@@ -161,7 +166,7 @@ def gram_schmidt_orthogonalize(
     Makes bases mutually orthogonal but preserves their norms.
 
     Parameters:
-        bases: List of 2D basis fields [Φ₁, Φ₂, Φ₃, Φ₄].
+        bases: List of 2D basis fields [Φ₁, Φ₂, …].
         weights: 2D weighting field.
         mask: 2D boolean mask.
 
@@ -430,7 +435,10 @@ def compute_orthogonal_basis(
     mask_negative: bool | None = None,
     mask_threshold: float | None = None,
 ) -> OrthogonalBasisFields:
-    """Compute six orthogonal basis fields from the PV anomaly and its derivatives.
+    """Compute the orthogonal basis fields from the PV anomaly and its derivatives.
+
+    The five patterns are q', ∂q'/∂x, ∂q'/∂y and the two deformation patterns
+    ∂²q'/∂x∂y and ∂²q'/∂x² − ∂²q'/∂y²; ``include_lap`` adds the Laplacian as a sixth.
 
     Every derivative is that of the anomaly q', not of the total PV. The
     pipeline stores them as ``pv_anom_dx``, ``pv_anom_dy``, ``pv_anom_dx_dy``,
@@ -485,10 +493,9 @@ def compute_orthogonal_basis(
         pv_anom_dy_dy_prev: Pre-computed ∂²q'/∂y² at dh−1.
         interp_alpha: Interpolation weight for the positional (current-dh) fields.
             Default 1.0 uses only the current-dh fields (no interpolation).
-        include_lap: Whether to include the Laplacian (Φ₆) basis.
-            When False, the Laplacian field is zeroed before prenorm
-            so that Gram-Schmidt produces a zero-norm 6th basis.
-            Default True.
+        include_lap: Whether to add the Laplacian (Φ₆) as a sixth basis.
+            With False the basis holds the five patterns: the Laplacian
+            field is zero and so is its coefficient σ. Default True.
         mask_negative: *Deprecated.* Use ``mask`` instead.
         mask_threshold: *Deprecated.* Use ``mask="< <value>"`` instead.
 
@@ -647,7 +654,7 @@ def compute_orthogonal_basis(
         weights = np.ones_like(Y_grid)
     weights = np.where(mask_arr, weights, 0.0)
 
-    # Step 6: Gram-Schmidt on all 6 bases
+    # Step 6: Gram-Schmidt, the Laplacian last
     ortho, norms = gram_schmidt_orthogonalize(
         [phi_int_s, phi_dx_s, phi_dy_s, phi_def_s, phi_strain_s, phi_lap_s],
         weights, mask_arr)

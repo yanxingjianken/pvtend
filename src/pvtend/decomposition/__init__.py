@@ -1,8 +1,8 @@
-"""Orthogonal six-basis decomposition for PV tendency analysis.
+"""Orthogonal five-basis decomposition for PV tendency analysis.
 
 Submodules:
     smoothing: Gaussian and Fourier smoothing methods
-    basis: Six-basis construction and Gram-Schmidt orthogonalization
+    basis: The five patterns, the optional Laplacian and Gram-Schmidt orthogonalization
     projection: Project tendency fields onto orthogonal basis
 """
 

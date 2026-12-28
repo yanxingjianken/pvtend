@@ -1,14 +1,47 @@
 Quickstart
 ==========
 
-Basic usage — load data & compute derivatives
-----------------------------------------------
+The five patterns
+-----------------
 
-``pvtend`` ships with an idealized Gaussian PV anomaly that undergoes
-simultaneous propagation, intensification, and deformation over one
-hour.  Let's load it, compute all the spatial/temporal derivatives
-(including the second-order terms needed for the six-basis
-decomposition), and visualise them.
+``pvtend`` writes the tendency of a PV anomaly :math:`q'` as a sum of five patterns.
+All five are built from the anomaly: :math:`q'` itself, its two gradients and two
+combinations of its second derivatives.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 45 20 35
+
+   * - Pattern
+     - Coefficient
+     - Meaning
+   * - :math:`\Phi_1 = q'`
+     - :math:`\beta` (s\ :sup:`-1`)
+     - intensification
+   * - :math:`\Phi_2 = \partial q'/\partial x`
+     - :math:`\alpha_x` (m s\ :sup:`-1`)
+     - eastward movement
+   * - :math:`\Phi_3 = \partial q'/\partial y`
+     - :math:`\alpha_y` (m s\ :sup:`-1`)
+     - northward movement
+   * - :math:`\Phi_4 = \partial^2 q'/\partial x\,\partial y`
+     - :math:`\gamma_1` (m\ :sup:`2` s\ :sup:`-1`)
+     - shear deformation
+   * - :math:`\Phi_5 = \partial^2 q'/\partial x^2 - \partial^2 q'/\partial y^2`
+     - :math:`\gamma_2` (m\ :sup:`2` s\ :sup:`-1`)
+     - strain deformation
+
+.. math::
+
+   \frac{\partial q'}{\partial t} \approx
+   \beta\,\Phi_1 - \alpha_x\,\Phi_2 - \alpha_y\,\Phi_3 - \gamma_1\,\Phi_4 - \gamma_2\,\Phi_5
+
+
+Load the sample data and take the derivatives
+---------------------------------------------
+
+The package ships with an idealized anomaly: a Gaussian that strengthens, moves and
+deforms at known rates, in three snapshots half an hour apart.
 
 .. code-block:: python
 
@@ -16,121 +49,117 @@ decomposition), and visualise them.
    import matplotlib.pyplot as plt
    import pvtend
 
-   # ── 1. Load bundled sample data ──────────────────────────────────
+   # ── 1. Load the sample data (SI units) ───────────────────────────
    d = pvtend.load_idealized_pv()
-   q0, q1 = d["q0"], d["q1"]          # PV at t=0 and t=1   [PVU]
-   x_km, y_km = d["x_km"], d["y_km"]  # coordinate vectors   [km]
-   x_deg, y_deg = d["x_deg"], d["y_deg"]
-   dx_arr, dy_m, dt = d["dx_arr"], float(d["dy_m"]), float(d["dt"])
+   q0, q, q2 = d["q0"], d["q1"], d["q2"]          # PV anomaly q' at three times
+   x_km, y_km = d["x_km"], d["y_km"]
+   dx, dy, dt = d["dx_arr"], float(d["dy_m"]), float(d["dt"])      # m, m, s
 
-   print(f"Grid shape: {q0.shape},  Δx = {float(d['dx_m'])/1e3:.0f} km,  Δt = {dt:.0f} s")
+   # ── 2. Tendency: centred difference at the middle time ───────────
+   dq_dt = pvtend.ddt(np.stack([q0, q, q2]), dt)[1]
 
-   # ── 2. First-order derivatives ───────────────────────────────────
-   dq_dx = pvtend.ddx(q0, dx_arr, periodic=False)  # ∂q/∂x  [PVU/m]
-   dq_dy = pvtend.ddy(q0, dy_m)                     # ∂q/∂y  [PVU/m]
-   dq_dt = (q1 - q0) / dt                           # Δq/Δt  [PVU/s]
+   # ── 3. First and second derivatives of q' ────────────────────────
+   q_x  = pvtend.ddx(q, dx, periodic=False)
+   q_y  = pvtend.ddy(q, dy)
+   q_xy = pvtend.ddy(q_x, dy)
+   q_xx = pvtend.ddx(q_x, dx, periodic=False)
+   q_yy = pvtend.ddy(q_y, dy)
 
-   # ── 3. Second-order derivatives (for the six-basis fields) ───────
-   dq_dxdy = pvtend.ddy(dq_dx, dy_m)                              # ∂²q/∂x∂y  (Φ₄)
-   dq_dx2  = pvtend.ddx(dq_dx, dx_arr, periodic=False)            # ∂²q/∂x²
-   dq_dy2  = pvtend.ddy(dq_dy, dy_m)                              # ∂²q/∂y²
-   strain  = dq_dx2 - dq_dy2                                      # ∂²q/∂x²−∂²q/∂y² (Φ₅)
-   laplacian = dq_dx2 + dq_dy2                                    # ∂²q/∂x²+∂²q/∂y² (Φ₆ Laplacian)
-
-   # ── 4. Visualise (3 rows × 3 columns) ────────────────────────────
+   # ── 4. Plot the tendency and the five patterns ───────────────────
    panels = [
-       (q0,        r"$q_0$"),
-       (q1,        r"$q_1$"),
-       (dq_dt,     r"$\Delta q / \Delta t$"),
-       (dq_dx,     r"$\partial q / \partial x$"),
-       (dq_dy,     r"$\partial q / \partial y$"),
-       (dq_dxdy,   r"$\partial^2 q / \partial x \partial y$  (shear)"),
-       (strain,    r"$\partial^2 q/\partial x^2 - \partial^2 q/\partial y^2$  (strain)"),
-       (laplacian, r"$\nabla^2 q$  (Laplacian)"),
-       (dq_dx2,    r"$\partial^2 q / \partial x^2$"),
+       (dq_dt,       r"Tendency  $\partial q'/\partial t$"),
+       (q,           r"$\Phi_1 = q'$"),
+       (q_x,         r"$\Phi_2 = \partial q'/\partial x$"),
+       (q_y,         r"$\Phi_3 = \partial q'/\partial y$"),
+       (q_xy,        r"$\Phi_4 = \partial^2 q'/\partial x\,\partial y$"),
+       (q_xx - q_yy, r"$\Phi_5 = \partial^2 q'/\partial x^2 - \partial^2 q'/\partial y^2$"),
    ]
-
-   fig, axes = plt.subplots(3, 3, figsize=(15, 12), constrained_layout=True)
-   for ax, (fld, title) in zip(axes.ravel(), panels):
-       vm = np.nanmax(np.abs(fld)) or 1.0
-       im = ax.contourf(x_km, y_km, fld, 21, vmin=-vm, vmax=vm, cmap="RdBu_r")
-       ax.set_title(title, fontsize=11)
-       ax.set_aspect("equal")
-       plt.colorbar(im, ax=ax, shrink=0.75)
-   fig.suptitle("Idealized PV evolution, 1st- and 2nd-order spatial derivatives", fontsize=14)
+   ticks = [-2000, 0, 2000]
+   fig, axes = plt.subplots(2, 3, figsize=(15, 8.5), layout="compressed")
+   for ax, (field, title) in zip(axes.flat, panels):
+       vmax = np.abs(field).max()
+       im = ax.pcolormesh(x_km, y_km, field, vmin=-vmax, vmax=vmax, cmap="RdBu_r")
+       ax.set(title=title, xlabel="km", ylabel="km", aspect="equal",
+              xticks=ticks, yticks=ticks, xlim=(-2000, 2000), ylim=(-2000, 2000))
+       fig.colorbar(im, ax=ax)
    plt.show()
 
 .. image:: _static/quickstart_derivatives.png
-   :alt: PV fields and spatial derivatives (3×3 panel)
+   :alt: The tendency of the sample anomaly and the five patterns
    :width: 100%
 
 
-Orthogonal basis decomposition
-------------------------------
+Project the tendency onto the five patterns
+-------------------------------------------
 
-Using the derivatives of the anomaly from above, build the **six** orthogonal bases
-(Φ₁ intensification / Φ₂–Φ₃ propagation / Φ₄–Φ₅ deformation /
-Φ₆ Laplacian) via Gram-Schmidt, project the PV tendency, and compare
-the reconstruction with the original.
+:func:`~pvtend.compute_orthogonal_basis` makes the patterns orthogonal to each other
+(Gram-Schmidt, in the order of the table), and :func:`~pvtend.project_field` returns the
+coefficients.  The sample data hold the true values, so the result can be checked.
 
 .. code-block:: python
 
    from pvtend import compute_orthogonal_basis, project_field
 
-   # ── 1. Build orthogonal basis ────────────────────────────────────
-   #   pv_anom = q0  (the anomaly at t=0)
-   #   smoothing_deg and grid_spacing are in degrees
-   grid_sp = float(d["grid_spacing_deg"])
-
+   # ── 1. Orthogonal basis from q' and its derivatives ──────────────
+   smoothing = dict(smoothing_deg=1.0, grid_spacing=float(d["grid_spacing_deg"]))
    basis = compute_orthogonal_basis(
-       pv_anom=q0,
-       pv_anom_dx=dq_dx,
-       pv_anom_dy=dq_dy,
-       x_rel=x_deg,
-       y_rel=y_deg,
-       mask="< 0",
-       apply_smoothing=True,
-       smoothing_deg=3.0,
-       grid_spacing=grid_sp,
+       q, q_x, q_y, d["x_deg"], d["y_deg"],
+       pv_anom_dx_dy=q_xy, pv_anom_dx_dx=q_xx, pv_anom_dy_dy=q_yy,
+       mask="< 0",              # use only the points where q' is negative
+       include_lap=False,       # the five patterns above
+       **smoothing,
    )
 
-   # ── 2. Project tendency onto basis ───────────────────────────────
-   result = project_field(dq_dt, basis)
+   # ── 2. Project the tendency, smoothed like the patterns ──────────
+   result = project_field(dq_dt, basis, apply_smoothing=True, **smoothing)
 
-   print(f"β  (intensification)     = {result['beta']:.3e} s⁻¹")
-   print(f"αx (zonal propagation)   = {result['ax']:.1f} m/s")
-   print(f"αy (merid. propagation)  = {result['ay']:.1f} m/s")
-   print(f"γ₁ (∂²/∂x∂y deformation) = {result['gamma1']:.3e} m² s⁻¹")
-   print(f"γ₂ (∂xx−∂yy deformation) = {result['gamma2']:.3e} m² s⁻¹")
-   print(f"σ  (Laplacian/diffusion) = {result['sigma']:.3e} m² s⁻¹")
-   print(f"RMSE                     = {result['rmse']:.3e}")
+   for name, unit in [("beta", "s⁻¹"), ("ax", "m s⁻¹"), ("ay", "m s⁻¹"),
+                      ("gamma1", "m² s⁻¹"), ("gamma2", "m² s⁻¹")]:
+       true = float(d[f"{name}_true"])
+       print(f"{name:7s}{result[name]:10.3g}   true value{true:10.3g}  {unit}")
 
-   # ── 3. Visualise (3 rows × 3 columns) ────────────────────────────
-   panels2 = [
-       (result["int"],   rf"INT ($\beta$={result['beta']:.2e} s$^{{-1}}$)"),
-       (result["prop"],  rf"PRP ($\alpha_x$={result['ax']:.1f}, $\alpha_y$={result['ay']:.1f} m/s)"),
-       (result["def1"],  rf"DEF$_1$ shear ($\gamma_1$={result['gamma1']:.2e} m$^2$/s)"),
-       (result["def2"],  rf"DEF$_2$ strain ($\gamma_2$={result['gamma2']:.2e} m$^2$/s)"),
-       (result["lap"],   rf"LAP ($\sigma$={result['sigma']:.2e} m$^2$/s)"),
-       (result["def"],   r"DEF$_1$+DEF$_2$ combined"),
-       (dq_dt,           r"Original $\Delta q / \Delta t$"),
-       (result["recon"], r"Reconstructed $\hat{F}$"),
-       (result["resid"], "Residual (error)"),
+   # ── 3. Plot the parts of the tendency on one colour scale ────────
+   panels = [
+       (np.where(basis.mask, dq_dt, np.nan), r"Tendency  $\partial q'/\partial t$"),
+       (result["recon"], "Sum of the five parts"),
+       (result["resid"], "Residual"),
+       (result["int"],   r"Intensification  $\beta\,\Phi_1$"),
+       (result["prop"],  r"Movement  $-\alpha_x\,\Phi_2 - \alpha_y\,\Phi_3$"),
+       (result["def"],   r"Deformation  $-\gamma_1\,\Phi_4 - \gamma_2\,\Phi_5$"),
    ]
-
-   fig, axes = plt.subplots(3, 3, figsize=(15, 12), constrained_layout=True)
-   for ax, (fld, title) in zip(axes.ravel(), panels2):
-       vm = np.nanmax(np.abs(fld)) or 1.0
-       im = ax.contourf(x_km, y_km, fld, 21, vmin=-vm, vmax=vm, cmap="RdBu_r")
-       ax.set_title(title, fontsize=11)
-       ax.set_aspect("equal")
-       plt.colorbar(im, ax=ax, shrink=0.75)
-   fig.suptitle("Six-basis decomposition — smoothed + Gram-Schmidt", fontsize=14)
+   vmax = np.abs(dq_dt).max()
+   fig, axes = plt.subplots(2, 3, figsize=(15, 8.5), layout="compressed")
+   for ax, (field, title) in zip(axes.flat, panels):
+       im = ax.pcolormesh(x_km, y_km, field, vmin=-vmax, vmax=vmax, cmap="RdBu_r")
+       ax.set(title=title, xlabel="km", ylabel="km", aspect="equal",
+              xticks=ticks, yticks=ticks, xlim=(-2000, 2000), ylim=(-2000, 2000))
+   fig.colorbar(im, ax=axes, label=r"K m$^2$ kg$^{-1}$ s$^{-2}$")
    plt.show()
 
+.. code-block:: text
+
+   beta        1e-05   true value     1e-05  s⁻¹
+   ax             15   true value        15  m s⁻¹
+   ay          -8.03   true value        -8  m s⁻¹
+   gamma1   9.05e+06   true value     9e+06  m² s⁻¹
+   gamma2  -6.06e+06   true value    -6e+06  m² s⁻¹
+
 .. image:: _static/quickstart_decomposition.png
-   :alt: Orthogonal six-basis decomposition and reconstruction (3×3 panel)
+   :alt: The tendency, the sum of its five parts, the residual and the parts
    :width: 100%
+
+``result`` also holds each deformation part on its own (``def1`` and ``def2``).
+
+.. note::
+
+   ``include_lap=True``, the default of :func:`~pvtend.compute_orthogonal_basis`, adds the
+   Laplacian :math:`\nabla^2 q'` as a sixth pattern, for diffusion (coefficient ``sigma``).
+   It comes last in the orthogonalization, so the five coefficients above stay the same.
+
+   For fields on the 1.5° grid of the example notebooks the default smoothing of 3° is used.
+   Without the ``pv_anom_dx_dy``, ``pv_anom_dx_dx`` and ``pv_anom_dy_dy`` arguments the
+   function takes the second derivatives itself, on a latitude-longitude patch centred at
+   ``center_lat``.
 
 
 Command-line pipeline
@@ -163,7 +192,7 @@ The full production pipeline is a **three-pass** workflow:
        --event-type blocking \
        --events-csv tracked_events.csv \
        --era5-dir /path/to/era5/ \
-       --clim-path /path/to/climatology/era5_hourly_clim.nc \
+       --clim-path /path/to/climatology/era5_hourly_clim_1990-2020 \
        --clim-helmholtz-dir /path/to/climatology/ \
        --out-dir /path/to/output/ \
        --dh-range='-49:25:1' \
@@ -227,11 +256,6 @@ The full production pipeline is a **three-pass** workflow:
        --rwb-pkl /path/to/outputs/rwb_variant_tracksets.pkl \
        --pkl-out /path/to/outputs/composite_blocking.pkl
 
-   # ── (Optional) Pass 3: Orthogonal basis decomposition ────────────
-   pvtend-pipeline decompose \
-       --pkl-in /path/to/outputs/composite_blocking.pkl \
-       --out-dir /path/to/outputs/decomposition/
-
 The resulting ``composite_blocking.pkl`` holds a
 :class:`~pvtend.composite_builder.CompositeResult` and is loaded with that
 class:
@@ -250,6 +274,9 @@ class:
    pv_wavg = comp.reduce_2d("pv_3d", "peak", 0, level_mode="wavg")
 
    comp.stages, comp.variant_names, comp.available_dh("peak")
+
+The notebook :doc:`notebooks/03_five_basis_projection_composite` projects such a
+composite onto the five patterns.
 
 .. note::
 

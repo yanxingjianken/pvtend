@@ -30,7 +30,7 @@ From source (development)
    pip install -e ".[dev]"
 
 With micromamba
---------------
+---------------
 
 .. code-block:: bash
 
@@ -38,17 +38,31 @@ With micromamba
    micromamba activate pvtend_env
    pip install -e ".[dev]"
 
+For ``pvtend-pipeline compute``
+-------------------------------
+
+The projection onto the five patterns needs nothing else.  To compute PV tendencies
+from weather data, also install the packages that read many files at once (``dask``),
+speed up the omega-equation solver (``numba``) and work with spherical harmonics:
+
+.. code-block:: bash
+
+   micromamba install -c conda-forge dask numba pyspharm windspharm
+
 Dependencies
 ------------
 
 Core:
-  numpy, scipy, xarray, pandas, netCDF4, tqdm
+  numpy, scipy, xarray, pandas, netCDF4, tqdm, matplotlib, scikit-image, cdsapi
 
-Visualization:
-  matplotlib, cartopy
+PV tendencies from weather data (``pvtend-pipeline compute``):
+  dask, numba, pyspharm, windspharm
+
+Maps:
+  cartopy
 
 Test:
-  pytest
+  pytest, dask
 
 Docs:
   sphinx, sphinx-rtd-theme, nbsphinx

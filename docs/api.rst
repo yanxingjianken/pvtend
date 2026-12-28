@@ -288,8 +288,8 @@ builders, RWB classifier, and composite stage.
 
 CLI::
 
-   pvtend blowup-scan \
-       --era5 '/net/flood/data2/users/x_yan/era/era5_w_*.nc' \
+   pvtend-pipeline blowup-scan \
+       --era5 '/path/to/era5/era5_w_*.nc' \
        --level 300 --threshold 5.0 \
        --out outputs/blowup_scan/omega_300hPa_5pa.csv
 
@@ -587,7 +587,7 @@ decomposition that would occur with a residual-based approach
 (:math:`\mathbf{u}_{\text{div,dry}} = \mathbf{u}_{\text{div}} - \mathbf{u}_{\text{div,moist}}`).
 
 Which solver is used where
-^^^^^^^^^^^^^^^^^^^^^^^^^^^
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. list-table::
    :header-rows: 1
@@ -655,17 +655,27 @@ horizontal divergent wind.
 Orthogonal Basis Decomposition
 ------------------------------
 
-Projects PV tendency fields onto a set of six orthogonal basis
-functions constructed via Gram-Schmidt orthogonalisation.  Each basis
-captures a distinct dynamical mode of blocking intensification /
-weakening:
+Projects PV tendency fields onto five orthogonal basis functions
+constructed via Gram-Schmidt orthogonalisation.  Each basis captures one
+way in which an anomaly changes:
 
 1. :math:`\Phi_1 = q'` — PV anomaly (intensification / weakening)
 2. :math:`\Phi_2 = \partial q'/\partial x` — Zonal gradient (zonal propagation)
 3. :math:`\Phi_3 = \partial q'/\partial y` — Meridional gradient (meridional propagation)
 4. :math:`\Phi_4 = \partial^2 q'/\partial x\,\partial y` — cross-derivative deformation (:math:`\gamma_1`)
 5. :math:`\Phi_5 = \partial^2 q'/\partial x^2 - \partial^2 q'/\partial y^2` — second deformation pattern (:math:`\gamma_2`); for a circular Gaussian anomaly :math:`\gamma_1/2` and :math:`\gamma_2` are the two components of one strain, with axes 45° apart
-6. :math:`\Phi_6 = \partial^2 q'/\partial x^2 + \partial^2 q'/\partial y^2` — Laplacian dispersion (:math:`\sigma`)
+
+.. figure:: _static/five_patterns.png
+   :alt: Maps of the five patterns for a round region of low PV
+   :width: 100%
+
+   The five patterns for a round region of low PV (blue: negative, red: positive;
+   north is up, each map has its own scale).
+
+``include_lap=True``, the default of :func:`compute_orthogonal_basis`, adds a sixth
+basis for diffusion, the Laplacian
+:math:`\Phi_6 = \partial^2 q'/\partial x^2 + \partial^2 q'/\partial y^2` (:math:`\sigma`).
+It comes last in the orthogonalisation, so the first five coefficients do not change.
 
 All bases are the PV anomaly :math:`q'` and its derivatives.  An anomaly that moves
 with velocity :math:`\mathbf{c}` has the tendency :math:`-\mathbf{c}\cdot\nabla q'`; the
@@ -675,11 +685,11 @@ would bias :math:`a_x` and :math:`a_y`.  The fields are ``pv_anom_dx``, ``pv_ano
 written before 3.1 lack the last three, which :func:`compute_orthogonal_basis`
 then takes by finite differences.
 
-The projection coefficients :math:`\beta, a_x, a_y, \gamma_1, \gamma_2, \sigma`
+The projection coefficients :math:`\beta, a_x, a_y, \gamma_1, \gamma_2`
 quantify each term's contribution to the blocking lifecycle at each timestep.
 
 Pre-normalization
-^^^^^^^^^^^^^^^^^
+~~~~~~~~~~~~~~~~~
 
 Because the raw basis fields span many orders of magnitude (PVU,
 PVU m\ :sup:`-1`, PVU m\ :sup:`-2`), each is scaled to :math:`O(1)` before
@@ -707,7 +717,7 @@ Alternatively, :func:`auto_prenorm` computes per-event normalization as
 via ``prenorm_mode="auto"``.
 
 Single-blob selection
-^^^^^^^^^^^^^^^^^^^^^
+~~~~~~~~~~~~~~~~~~~~~
 
 When the ``mask`` threshold produces multiple disconnected regions
 (common at large Eulerian displacement), :func:`compute_orthogonal_basis`
@@ -717,7 +727,7 @@ nearest boundary pixel is closest to the centre is selected.  This uses
 ``scipy.ndimage.label`` for connected-component analysis.
 
 Temporal down-scaling (bi-linear interpolation)
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 :func:`compute_orthogonal_basis` supports **temporal down-scaling** from
 hourly ERA5 snapshots to a sub-hourly evaluation instant via built-in
@@ -817,7 +827,7 @@ argument of :func:`detect_rwb_events`:
        dead-zone threshold is stored in :data:`TILT_SLOPE_THRESHOLD`.
 
 Circumpolar-first approach (recommended)
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 When analysing RWB on cropped patches the recommended workflow is:
 
@@ -835,7 +845,7 @@ If no full-NH field is supplied, :func:`detect_rwb_events` falls back to
 :func:`sampled_longest_contours` on the local patch (legacy mode).
 
 Algorithm overview
-^^^^^^^^^^^^^^^^^^
+~~~~~~~~~~~~~~~~~~
 
 1. Obtain contours (circumpolar-first or legacy local-patch sampling).
 2. Detect overturning via meridian intersection counting
@@ -846,7 +856,7 @@ Algorithm overview
 5. Construct envelope polygons for visualisation.
 
 Multi-level reduction
-^^^^^^^^^^^^^^^^^^^^^
+~~~~~~~~~~~~~~~~~~~~~
 
 For 3-D (nlev × nlat × nlon) inputs, :func:`reduce_to_2d` extracts a
 single pressure level or computes an exponential height-weighted vertical
@@ -1075,8 +1085,6 @@ back with ``CompositeResult.load(path)`` — not with
    CompositeConfig
    CompositeResult
 
-.. _composite-builder:
-
 .. currentmodule:: pvtend.composite_builder
 
 .. autosummary::
@@ -1115,6 +1123,7 @@ Basis & coefficient plots
 .. autosummary::
    :toctree: generated/
 
+   plotting.plot_five_basis
    plotting.plot_four_basis
    plotting.plot_basis_with_contours
    plotting.plot_coefficient_curves

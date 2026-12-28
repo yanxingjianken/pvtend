@@ -14,15 +14,15 @@
 <table>
 <tr>
 <td width="50%" align="center">
-<img src="docs/_static/reconstruction_demo.png" alt="Idealized six-basis reconstruction" width="100%"/><br/>
-<em>Idealized validation — a Gaussian PV anomaly with prescribed propagation,
-intensification, and deformation is decomposed into six orthogonal bases
-and reconstructed with near-zero residual.</em>
+<img src="docs/_static/reconstruction_demo.png" alt="A PV tendency, the sum of its five parts, the residual and the five parts" width="100%"/><br/>
+<em>Idealized validation — the tendency of a Gaussian PV anomaly with prescribed
+intensification, propagation and deformation is decomposed into five orthogonal
+patterns and reconstructed with near-zero residual.</em>
 </td>
 <td width="50%" align="center">
 <img src="docs/_static/lifecycle_demo.gif" alt="Real blocking lifecycle decomposition" width="100%"/><br/>
 <em>Real ERA5 blocking event (track 425) — animated lifecycle showing
-total PV on a cartopy map (left) and the six projected basis components
+total PV on a cartopy map (left) and the five projected basis components
 (right) evolving from 13 h pre-onset to 12 h post-onset.
 The PV fields are weighted averages over the 400, 300, 250 and 200 hPa levels.</em>
 </td>
@@ -30,10 +30,10 @@ The PV fields are weighted averages over the 400, 300, 250 and 200 hPa levels.</
 <tr>
 <td colspan="2" align="center">
 <img src="docs/_static/z_lifecycle_demo.gif" alt="Geopotential-height lifecycle decomposition" width="100%"/><br/>
-<em>Geopotential-height (Z500) variant of the six-basis decomposition
-(track 425) — animated lifecycle showing Z anomaly from the 1990–2020
-hourly climatology, with adaptive prenorm and blockid contour overlay.
-See notebook <code>03z_six_basis_projection_geopotential</code>.</em>
+<em>The same five-basis decomposition for the 500 hPa geopotential height of
+track 425: height anomaly from the 1990–2020 hourly climatology (left) and
+the five coefficients and patterns (right). See notebook
+<code>03z_five_basis_projection_geopotential</code>.</em>
 </td>
 </tr>
 </table>
@@ -55,14 +55,14 @@ The CSVs are the inputs for `pvtend-pipeline compute`, which extracts event-cent
 - **QG omega solver**: Hoskins Q-vector formulation with **two methods**: LOG20/SIP (default, Numba-accelerated 3-D elliptic, Li & O'Gorman 2020) and SP19 (Steinfeld & Pfahl 2019 empirical 1/3 scaling). Optional `center_lat` for dynamic f₀. **Divergence guard (v2.23)**: a SIP solve whose final residual ratio is not finite or above one (the 0.93 relaxation runs away on the anisotropic 75–85 N rows of some events and returns 1e38 Pa/s with no error) is restarted from the same initial state at α = 0.5; converged solves are untouched (byte-identical output), and every NPZ records `omega_sip_final_residual/alpha/iters/retried/diverged_{adiabatic,qg_diabatic,lhr_moist}` for the blow-up scan (`--fields sip`).
 - **Helmholtz decomposition**: Spherical vorticity/divergence (with tan φ/a metric), conservative spherical Poisson solver (FFT in lon + tridiagonal in lat), spectral gradient for wind recovery — all on the full NH grid. Since v2.10 a **spherical-harmonic backend** (`pvtend.sh_ops`, via `pyspharm`) is the default (`method="spectral"`); legacy FFT path remains as `method="fft"`. NH inputs are parity-mirrored to the global sphere, giving a near-zero harmonic residual.
 - **Four-way omega decomposition**: ω_dry (QG A+B), ω_qg_moist (term C via ∂T/∂t), ω_emanuel_moist (Emanuel LHR), ω_moist (full residual), with corresponding divergent winds recovered by **independent** spherical Poisson inversion (verified linear to machine precision)
-- **Orthogonal basis decomposition**: Projects PV tendency onto intensification (β), propagation (αx, αy), and deformation (γ) modes, whose bases are the PV anomaly q′ and its derivatives (∂q′/∂x, ∂q′/∂y, …). Optional **temporal down-scaling** (bi-linear interpolation with weight `interp_alpha`) from hourly to 15-minute evaluation instants via `_prev` keyword arguments. **Single-blob selection**: when the threshold mask produces multiple disconnected regions, only the connected component enclosing (or nearest to) the patch centre is retained
+- **Orthogonal basis decomposition**: Projects a PV tendency onto five patterns made from the PV anomaly q′: q′ itself (intensification, β), ∂q′/∂x and ∂q′/∂y (propagation, αx and αy), ∂²q′/∂x∂y (shear deformation, γ₁) and ∂²q′/∂x² − ∂²q′/∂y² (strain deformation, γ₂). The Laplacian ∇²q′ (diffusion, σ) is an optional sixth (`include_lap`). Optional **temporal down-scaling** (bi-linear interpolation with weight `interp_alpha`) from hourly to 15-minute evaluation instants via `_prev` keyword arguments. **Single-blob selection**: when the threshold mask produces multiple disconnected regions, only the connected component enclosing (or nearest to) the patch centre is retained
 - **RWB detection**: Two classification methods — **bay** (path-order, recommended with circumpolar-cropped contours) and **tilt** (centerline slope ±0.15 dead zone). Circumpolar-first contour extraction for robust NH analysis. Each event-stage is labelled **AWB / CWB / Omega (both bays) / NEUTRAL**. The single-field public API `pvtend.classify.classify_z_field(z2d, x_rel, y_rel)` + `label_from_flags(...)` classifies one 2-D Z patch on any grid; `pvtend-pipeline classify --patches <.npz|.nc>` classifies a pre-extracted patch stack (e.g. CESM f09) to a label CSV (the NPZ tree → PKL stays the default).
 - **Composite lifecycle**: Multi-stage ensemble averaging with onset/peak/decay staging
 - **NaN-safe throughout**: All grid, derivative, solver, bootstrap, and plotting routines use `nanmean`/`nanpercentile` to handle partial-NaN edge events without corrupting composites or flipping projection signs
 - **ω blowup detection** (v2.10.8): Per-event NPZ scan via `scripts/aggregate_qg_blowup.py`. Each event NPZ embeds `max_abs_w_{adiabatic,diabatic,qg_diabatic,lhr_moist}_300` scalars; tracks whose any-stage max exceeds **25 Pa/s** are flagged. Raw ERA5 ω is observationally bounded (1990-2020 hourly: max=22.4, 99.9th=19.9 Pa/s) so only the QG-solver output ever blows up. Replaces both the silent in-solver ±5 Pa/s clip used in pvtend ≤ 2.9 and the v2.10.1–7 raw-ERA5 glob scan.
 - **Piecewise PV inversion (PPVI)**: attributes the balanced rotational-wind anomaly to its PV/θ sources across **9 levels 1000→100 hPa** (the 1000 hPa bottom-θ and 100 hPa top-θ pieces are Bretherton boundary sheets). The inversion is global: the vendored spectral Newton–Krylov solver (`ppvi/spherical/`, a verbatim copy of `pv_inversion_spherical`; adapter `ppvi/spherical_engine.py`) solves the nonlinear balance on the closed sphere — no lateral boundary and so no piece standing for one, ordinary points at the pole, float64, every catalogue event converging in ~4 Newton steps. Two decompositions, `--ppvi-pieces`: **`scale`** (default) gives four pieces `surface`/`lower`/`upper_p`/`upper_e`, splitting the upper levels into a planetary (zonal k≤4, confined to the tracked object) and an eddy part; `per_level` gives the 9 single-level pieces `u/v_rot_anom_ppvi_{L}(_3d)`. Both write `u/v_rot_anom_residual_ppvi(_3d)` (record's observed anomaly − Σ pieces), `pv_anom_wu(_3d)`, `u/v_rot_anom_sph(_3d)` (the engine's own observed anomaly, which the pieces close against exactly) and the `ppvi_*` convergence scalars. The pieces sum **exactly** to the all-sources solve (midpoint linearisation of a quadratic system). Enabled by default in `compute` (`--with-ppvi`); migrate existing NPZ with the `ppvi` subcommand. The two decompositions write different key sets — do not mix them in one output directory. In `scale` mode the writer also persists the **archive-PV split itself**: `pv_anom_p(_3d)` / `pv_anom_e(_3d)` and `pv_split_mask_3d`, seeded on the archive anomaly (v2.17).
   The solver grid is its own: `--ppvi-solver-grid NLAT NLON` sets the Gaussian grid and hence the truncation, independently of the archive grid the event is read from and cropped back onto. Below-ground levels (CESM f09 under high terrain) are gap-filled hydrostatically before the state is prepared; the `GridProfile` config (`ERA5_1P5_NH` default, `CESM_F09`) carries the grid metadata.
-- **CLI pipeline**: End-to-end processing via `pvtend-pipeline` command (`compute`, `clim-helmholtz`, `classify`, `composite`, `decompose`, `blowup-scan`, `ppvi`)
+- **CLI pipeline**: End-to-end processing via `pvtend-pipeline` command (`compute`, `clim-helmholtz`, `classify`, `composite`, `blowup-scan`, `ppvi`)
 
 ## Installation
 
@@ -93,7 +93,7 @@ packages compile Fortran code at install time, so they are kept as an
 **optional extra**:
 
 ```bash
-# conda-forge ships pre-built wheels (recommended)
+# conda-forge ships pre-built packages (recommended)
 micromamba install -c conda-forge windspharm pyspharm
 
 # Or via pip with numpy already installed and a Fortran compiler:
@@ -104,25 +104,55 @@ With these installed, ``method="spectral"`` (the default) is used.
 Without them, callers fall back to the legacy FFT path or raise a clear
 error directing the user to install the SH extras.
 
+`pvtend-pipeline compute` also needs `dask`, which reads many files at once, and runs its
+omega-equation solver much faster with `numba`:
+
+```bash
+micromamba install -c conda-forge dask numba
+```
+
 ## Quick Start
 
 ```python
 import numpy as np
-from pvtend import NHGrid, ddx, ddy, compute_orthogonal_basis, project_field
+import pvtend
+from pvtend import compute_orthogonal_basis, ddt, ddx, ddy, project_field
 
-# Grid setup
-grid = NHGrid(lat=np.linspace(90, 0, 61), lon=np.linspace(-180, 178.5, 240))
-dx_arr = grid.dx_arr  # zonal spacing per latitude [m]
-dy = grid.dy           # meridional spacing [m]
+# Bundled sample: a PV anomaly q' at three times, with known coefficients
+d = pvtend.load_idealized_pv()
+q, dx, dy, dt = d["q1"], d["dx_arr"], float(d["dy_m"]), float(d["dt"])
+dq_dt = ddt(np.stack([d["q0"], q, d["q2"]]), dt)[1]
 
-# Compute zonal derivative
-dfdx = ddx(field, dx_arr, periodic=False)
+# First and second derivatives of the anomaly
+q_x, q_y = ddx(q, dx, periodic=False), ddy(q, dy)
+q_xx, q_xy, q_yy = ddx(q_x, dx, periodic=False), ddy(q_x, dy), ddy(q_y, dy)
 
-# Orthogonal basis decomposition: the PV anomaly q' and its derivatives
-basis = compute_orthogonal_basis(pv_anom, pv_anom_dx, pv_anom_dy, x_rel, y_rel)
-result = project_field(tendency, basis)
-print(f"β = {result['beta']:.3e}")  # intensification rate
+# Five orthogonal patterns made from q', then the coefficients of the tendency
+smoothing = dict(smoothing_deg=1.0, grid_spacing=float(d["grid_spacing_deg"]))
+basis = compute_orthogonal_basis(
+    q, q_x, q_y, d["x_deg"], d["y_deg"],
+    pv_anom_dx_dy=q_xy, pv_anom_dx_dx=q_xx, pv_anom_dy_dy=q_yy,
+    include_lap=False, **smoothing,
+)
+result = project_field(dq_dt, basis, apply_smoothing=True, **smoothing)
+
+for name in ("beta", "ax", "ay", "gamma1", "gamma2"):
+    true = float(d[f"{name}_true"])
+    print(f"{name:7s}{result[name]:10.3g}   true value{true:10.3g}")
 ```
+
+| Pattern | Coefficient | Meaning |
+|---|---|---|
+| Φ₁ = q′ | β (s⁻¹) | intensification |
+| Φ₂ = ∂q′/∂x | αx (m s⁻¹) | eastward movement |
+| Φ₃ = ∂q′/∂y | αy (m s⁻¹) | northward movement |
+| Φ₄ = ∂²q′/∂x∂y | γ₁ (m² s⁻¹) | shear deformation |
+| Φ₅ = ∂²q′/∂x² − ∂²q′/∂y² | γ₂ (m² s⁻¹) | strain deformation |
+
+The tendency is approximated by βΦ₁ − αxΦ₂ − αyΦ₃ − γ₁Φ₄ − γ₂Φ₅. `include_lap=True`, the default of
+`compute_orthogonal_basis`, adds the Laplacian ∇²q′ (diffusion, coefficient σ) as a sixth pattern; it comes last
+in the orthogonalization, so the five coefficients stay the same. The
+[quickstart](https://pvtend.readthedocs.io/en/latest/quickstart.html) plots every part.
 
 ### CLI Pipeline
 
@@ -130,14 +160,14 @@ print(f"β = {result['beta']:.3e}")  # intensification rate
 # Step 0a: Pre-compute Helmholtz climatology (once, ~5 min)
 pvtend-pipeline clim-helmholtz \
     --clim-dir /data/climatology/ \
-    --out-dir /data/climatology/
+    --output-dir /data/climatology/
 
 # Step 1: Compute PV tendencies → per-event NPZ files
 pvtend-pipeline compute \
     --event-type blocking \
     --events-csv events.csv \
     --era5-dir /data/era5/ \
-    --clim-path /data/climatology/era5_hourly_clim.nc \
+    --clim-path /data/climatology/era5_hourly_clim_1990-2020 \
     --clim-helmholtz-dir /data/climatology/ \
     --out-dir /data/composite_blocking_tempest/ \
     --dh-range=-49:25 --skip-existing
@@ -155,12 +185,10 @@ pvtend-pipeline composite \
     --npz-dir /data/composite_blocking_tempest/ \
     --rwb-pkl /data/outputs/rwb_variant_tracksets.pkl \
     --pkl-out /data/outputs/composite.pkl
-
-# Step 4 (optional): Orthogonal-basis decomposition
-pvtend-pipeline decompose \
-    --pkl-in /data/outputs/composite.pkl \
-    --out-dir /data/outputs/decomp/
 ```
+
+The composite is then projected onto the five patterns in Python: see the notebook
+[`03_five_basis_projection_composite`](examples/03_five_basis_projection_composite.ipynb).
 
 ## Workflow
 
@@ -193,7 +221,7 @@ graph TD
     W2 --> W3
     W3 --> W4[blocking-plots viewer with contour and arrow overlays]
     L2a --> M[pvtend.decomposition — Orthogonal basis]
-    M --> N[β, αx, αy, γ coefficients]
+    M --> N[β, αx, αy, γ₁, γ₂ coefficients]
     N --> O[pvtend.plotting — Publication figures]
 ```
 
@@ -204,7 +232,6 @@ The repository also contains a lightweight website export pipeline for the block
 `website/build_and_export_clusters.py` prefers `rwb_variant_tracksets_wavg.pkl` and applies `outputs/blowup_scan/exclude_tracks_{event_type}.csv` by default when the file exists. This keeps the web viewer's `All Events` count and fields consistent with the screened production composites and avoids uploading composites contaminated by QG-omega blowup tracks. The clustered export also writes parent total variants (`awb`, `cwb`, and `rwb`) for all events with anticyclonic, cyclonic, or either type of wave breaking, alongside the regional sub-clusters. `website/upload_to_hf.py --clean-figures` uploads the refreshed `blocking/` and `prp/` JSON trees, removes stale remote JSONs, deletes the old Hugging Face `figures/` folder, and uploads `website/README.md` as the dataset card.
 
 ```bash
-cd /net/flood/data2/users/x_yan/pvtend
 micromamba run -n blocking python website/build_and_export_clusters.py --event-type blocking
 micromamba run -n blocking python website/build_and_export_clusters.py --event-type prp
 micromamba run -n blocking python website/upload_to_hf.py --clean-figures
@@ -259,7 +286,7 @@ graph TD
 src/pvtend/
 ├── __init__.py          # Public API
 ├── _version.py          # Version
-├── cli.py               # CLI entry point (clim-helmholtz, compute, classify, composite, decompose)
+├── cli.py               # CLI entry point (clim-helmholtz, compute, classify, composite, ppvi, blowup-scan)
 ├── constants.py         # Physical constants
 ├── grid.py              # NH grid & event patches
 ├── preprocessing.py     # ERA5 loading & regridding
@@ -276,8 +303,8 @@ src/pvtend/
 ├── composites.py        # Legacy composite lifecycle
 ├── data/                # Bundled sample data
 │   ├── __init__.py      # load_idealized_pv() loader
-│   └── idealized_pv.npz # Synthetic Gaussian PV evolution
-├── decomposition/       # Orthogonal six-basis framework
+│   └── idealized_pv.npz # Gaussian PV anomaly at three times with its true coefficients (scripts/make_idealized_pv.py)
+├── decomposition/       # Orthogonal five-basis framework (Laplacian optional)
 │   ├── __init__.py
 │   ├── smoothing.py
 │   ├── basis.py
@@ -311,15 +338,13 @@ Notebooks using **real ERA5 blocking event data**: per-event NPZ files under `ou
 
 | Notebook | Description |
 |----------|-------------|
-| [`00_idealized_6basis`](examples/00_idealized_6basis.ipynb) | Idealized Gaussian PV anomaly: prescribed β/αx/αy/γ₁/γ₂/σ at two timesteps, 6-basis visualisation, Gram-Schmidt, projection & reconstruction |
-| [`00_idealized_5basis`](examples/00_idealized_5basis.ipynb) | Idealized single negative Gaussian PV anomaly matching paper Figure 3: prescribed β/αx/αy/γ₁/γ₂, 5-basis visualisation, projection & reconstruction |
-| [`01_rwb_and_derivatives`](examples/01_rwb_and_derivatives.ipynb) | Grid setup, `ddx`/`ddy`/`ddp` derivatives, RWB detection on a real event |
+| [`00_idealized_5basis`](examples/00_idealized_5basis.ipynb) | Idealized negative Gaussian PV anomaly matching paper Figure 3: prescribed β/αx/αy/γ₁/γ₂, the five patterns, projection & reconstruction |
+| [`01_rwb_and_derivatives`](examples/01_rwb_and_derivatives.ipynb) | Grid setup, `ddx`/`ddy`/`ddp` derivatives of the PV anomaly, RWB detection on a real event |
 | [`02_helmholtz_and_qg_omega`](examples/02_helmholtz_and_qg_omega.ipynb) | 3-D Helmholtz decomposition, QG omega (LOG20 vs SP19), moist/dry ω split |
-| [`03_six_basis_projection`](examples/03_six_basis_projection.ipynb) | Orthogonal 6-basis (Φ₁–Φ₆: q′ and its derivatives), project ∂q/∂t → β/αx/αy/γ₁/γ₂/σ, lifecycle curves |
-| [`03_six_basis_projection_composite`](examples/03_six_basis_projection_composite.ipynb) | ↳ *Composite variant*: 6-basis projection averaged across multiple events |
-| [`03c_six_basis_cyclone`](examples/03c_six_basis_cyclone.ipynb) | ↳ *Cyclone variant*: 6-basis projection for a 300 hPa cyclone (PV > 0), lifecycle + budget closure |
-| [`03prp_six_basis_anticyclone_timed_bases`](examples/03prp_six_basis_anticyclone_timed_bases.ipynb) | ↳ *Anticyclone variant*: 6-basis projection for a 300 hPa anticyclone (PV < 0, `mask="< -2e-7"`), current-time basis |
-| [`03z_six_basis_projection_geopotential`](examples/03z_six_basis_projection_geopotential.ipynb) | ↳ *Supplement*: same 6-basis projection using **geopotential height Z** instead of PV |
+| [`03_five_basis_projection`](examples/03_five_basis_projection.ipynb) | Five orthogonal patterns from q′ and its derivatives (Φ₁–Φ₅), project ∂q/∂t → β/αx/αy/γ₁/γ₂, lifecycle curves of one blocking event |
+| [`03_five_basis_projection_composite`](examples/03_five_basis_projection_composite.ipynb) | ↳ *Composite variant*: the same projection for the mean of many events |
+| [`03c_five_basis_cyclone`](examples/03c_five_basis_cyclone.ipynb) | ↳ *Cyclone variant*: the same projection for a cyclone near the surface (1000 hPa, q′ > 0), lifecycle + budget closure |
+| [`03z_five_basis_projection_geopotential`](examples/03z_five_basis_projection_geopotential.ipynb) | ↳ *Height variant*: the same projection for the 500 hPa **geopotential-height** anomaly z′ |
 | [`04_single_var_composite`](examples/04_single_var_composite.ipynb) | Single-variable composite explorer on pressure levels using `pvtend.plotting.plot_var` |
 | [`04i_single_var_isentropic_composite`](examples/04i_single_var_isentropic_composite.ipynb) | ↳ *Supplement*: same as 04 but on **isentropic (θ) surfaces** |
 | [`05_stacked_bar_beta`](examples/05_stacked_bar_beta.ipynb) | Stacked-bar β decomposition by PV-tendency term across lifecycle hours |

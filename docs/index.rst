@@ -1,9 +1,7 @@
 pvtend: PV Tendency Decomposition
 =================================
 
-|version| · `Source on GitHub <https://github.com/yanxingjianken/pvtend>`_ · `README <https://github.com/yanxingjianken/pvtend#readme>`_
-
-.. |version| replace:: **v\ |release|**
+Version |release| · `Source on GitHub <https://github.com/yanxingjianken/pvtend>`_ · `README <https://github.com/yanxingjianken/pvtend#readme>`_
 
 **PV tendency decomposition for atmospheric blocking, propagating anticyclones,
 and all synoptic-scale cyclonic event lifecycle analysis.**
@@ -36,11 +34,11 @@ Gallery
      <div class="gallery-counter" id="gallery-counter">1 / 3</div>
      <div class="gallery-slide active" data-idx="0">
        <img src="_static/reconstruction_demo.png"
-            alt="Idealized four-basis reconstruction demo"/>
+            alt="A PV tendency, the sum of its five parts, the residual and the five parts"/>
        <div class="caption">
-         Idealized validation: a Gaussian PV anomaly with prescribed
-         propagation, intensification, and deformation is decomposed into
-         four orthogonal bases and reconstructed with near-zero residual.
+         Idealized validation: the tendency of a Gaussian PV anomaly with
+         prescribed intensification, propagation and deformation is decomposed
+         into five orthogonal patterns and reconstructed with near-zero residual.
        </div>
      </div>
      <div class="gallery-slide" data-idx="1">
@@ -48,7 +46,7 @@ Gallery
             alt="Real blocking lifecycle decomposition"/>
        <div class="caption">
          Real ERA5 blocking event (track 425) &mdash; animated lifecycle showing
-         total PV on a cartopy map (left) and the six projected basis
+         total PV on a cartopy map (left) and the five projected basis
          components (right) evolving from 13&thinsp;h pre-onset to 12&thinsp;h post-onset.
          The PV fields are weighted averages over the 400, 300, 250 and 200&thinsp;hPa levels.
        </div>
@@ -57,11 +55,10 @@ Gallery
        <img src="_static/z_lifecycle_demo.gif"
             alt="Geopotential-height lifecycle decomposition"/>
        <div class="caption">
-         Geopotential-height (Z500) variant of the four-basis decomposition
-         (track 425) &mdash; animated lifecycle showing Z anomaly from
-         the 1990&ndash;2020 hourly climatology, with adaptive prenorm and
-         blockid contour overlay. See notebook
-         <code>03z_four_basis_projection_geopotential</code>.
+         The same five-basis decomposition for the 500&thinsp;hPa geopotential
+         height of track 425: height anomaly from the 1990&ndash;2020 hourly
+         climatology (left) and the five coefficients and patterns (right).
+         See notebook <code>03z_five_basis_projection_geopotential</code>.
        </div>
      </div>
      <div class="gallery-nav">
@@ -102,8 +99,9 @@ Features
 
 - **PV tendency computation** — zonal advection, baroclinic counter propagation,
   vertical advection, and approximated diabatic heating terms.
-- **QG omega solver** — Hoskins Q-vector formulation with FFT+Thomas (default)
-  and 3-D direct/iterative (BiCGSTAB+ILU) backends.
+- **QG omega solver** — Hoskins Q-vector formulation, solved in 3-D with the
+  strongly implicit procedure (``log20``, default) or with the empirical
+  scaling of Steinfeld and Pfahl (2019; ``sp19``).
 - **Helmholtz decomposition** — spherical-harmonic backend (default,
   via ``pyspharm``) plus a legacy spherical-FFT solver, with a
   parity-mirror trick that lifts NH-only fields onto the global sphere
@@ -116,8 +114,10 @@ Features
 - **Moist/dry omega splitting** — decomposes vertical motion into moist and dry
   contributions.
 - **Isentropic diagnostics** — PV-tendency analysis on isentropic surfaces.
-- **Orthogonal basis decomposition** — projects PV tendency onto intensification
-  (β), propagation (αx, αy), and deformation (γ) modes.
+- **Orthogonal basis decomposition** — projects a PV tendency onto five patterns
+  made from the PV anomaly q′: q′ (intensification, β), ∂q′/∂x and ∂q′/∂y
+  (propagation, αx and αy), ∂²q′/∂x∂y (shear deformation, γ₁) and
+  ∂²q′/∂x² − ∂²q′/∂y² (strain deformation, γ₂).
 - **Composite explorer** — ``plot_var`` for bootstrap-significant spatial maps
   with shared colorbars; ``plot_baroclinic_tilt`` for two-level v′ overlay.
 - **RWB detection** — anticyclonic/cyclonic Rossby wave breaking classification.
