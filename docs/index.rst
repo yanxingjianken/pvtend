@@ -48,9 +48,9 @@ Gallery
             alt="Real blocking lifecycle decomposition"/>
        <div class="caption">
          Real ERA5 blocking event (track 425) &mdash; animated lifecycle showing
-         total PV on a cartopy map (left) and the four projected basis
+         total PV on a cartopy map (left) and the six projected basis
          components (right) evolving from 13&thinsp;h pre-onset to 12&thinsp;h post-onset.
-         The analysis is done on a weighted average surface across 300, 250, 200&thinsp;hPa levels.
+         The PV fields are weighted averages over the 400, 300, 250 and 200&thinsp;hPa levels.
        </div>
      </div>
      <div class="gallery-slide" data-idx="2">

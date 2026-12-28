@@ -24,7 +24,7 @@ and reconstructed with near-zero residual.</em>
 <em>Real ERA5 blocking event (track 425) — animated lifecycle showing
 total PV on a cartopy map (left) and the six projected basis components
 (right) evolving from 13 h pre-onset to 12 h post-onset.
-The analysis is done on a weighted average surface across 300, 250, 200 hPa levels.</em>
+The PV fields are weighted averages over the 400, 300, 250 and 200 hPa levels.</em>
 </td>
 </tr>
 <tr>
