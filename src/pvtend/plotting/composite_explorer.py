@@ -2,7 +2,7 @@
 
 Provides :func:`plot_var` — a self-contained function that loads NPZ
 composites, computes bootstrap significance, and optionally projects
-onto the dh−1 orthogonal basis.
+onto the orthogonal basis of the composite PV anomaly at the same hour.
 
 Ported from ``examples/04_single_var_composite.ipynb`` so that any
 notebook (including 07) can reuse it via::
@@ -189,7 +189,8 @@ def plot_var(
         stage: Lifecycle stage (``"onset"``, ``"peak"``, ``"decay"``).
         dh: Lifecycle hour offset.
         level: ``"wavg"`` or int hPa.
-        projection: If ``True``, add 2×2 projection rows (INT/PRP/DEF/Resid).
+        projection: If ``True``, add the projection onto the bases built from
+            the composite PV anomaly and its derivatives (INT/PRP/DEF₁/DEF₂/LAP/Resid).
         smooth_deg: Gaussian smoothing FWHM (degrees).
         grid_sp: Grid spacing (degrees).
         n_boot: Bootstrap resamples.
@@ -250,27 +251,16 @@ def plot_var(
     # ── 3. Projection (if requested) ──
     proj = None
     if projection:
-        dh_basis = max(dh - 1, -13)
-        evs_b = load_events(data_root, stage, dh_basis) if dh_basis != dh else evs
-        pv_b = np.nanmean([get_field(e, "pv_anom", level) for e in evs_b], axis=0)
-        dx_b = np.nanmean([get_field(e, "pv_dx", level) for e in evs_b], axis=0)
-        dy_b = np.nanmean([get_field(e, "pv_dy", level) for e in evs_b], axis=0)
-
-        # dh composite means for temporal interpolation
-        pv_n = np.nanmean([get_field(e, "pv_anom", level) for e in evs], axis=0)
-        dx_n = np.nanmean([get_field(e, "pv_dx", level) for e in evs], axis=0)
-        dy_n = np.nanmean([get_field(e, "pv_dy", level) for e in evs], axis=0)
-
+        dx_mean, dy_mean = (
+            np.nanmean([get_field(e, k, level) for e in evs], axis=0)
+            for k in ("pv_anom_dx", "pv_anom_dy")
+        )
         basis = compute_orthogonal_basis(
-            pv_n, dx_n, dy_n, x_rel, y_rel,
+            pv_anom_mean, dx_mean, dy_mean, x_rel, y_rel,
             mask=mask,
             apply_smoothing=True,
             smoothing_deg=smooth_deg,
             grid_spacing=grid_sp,
-            pv_anom_prev=pv_b,
-            pv_dx_prev=dx_b,
-            pv_dy_prev=dy_b,
-            interp_alpha=1,
         )
 
         if use_sig_mask:
@@ -336,7 +326,7 @@ def plot_var(
     ax1.set_aspect("equal")
     plt.colorbar(im1, ax=ax1, shrink=0.85)
 
-    # Rows 2-3: projection (2×2)
+    # Projection rows (3×2)
     if projection and proj is not None:
         panels = [
             ("INT (β · Φ₁)", proj["int"]),
@@ -357,7 +347,7 @@ def plot_var(
             f"β={proj['beta']:.3e} s⁻¹   "
             f"αx={proj['ax']:.3f} m/s   "
             f"αy={proj['ay']:.3f} m/s   "
-            f"γ₁={proj['gamma1']:.3e}  γ₂={proj['gamma2']:.3e}  σ={proj['sigma']:.3e} km²/s   "
+            f"γ₁={proj['gamma1']:.3e}  γ₂={proj['gamma2']:.3e}  σ={proj['sigma']:.3e} m²/s   "
             f"RMSE/max={proj['rmse']/(np.nanmax(np.abs(mean_fld))+1e-30):.3f}"
         )
 

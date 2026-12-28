@@ -48,9 +48,9 @@ def plot_four_basis(
     if titles is None:
         titles = [
             r"$\Phi_1$: PV anomaly $q'$",
-            r"$\Phi_2$: $\partial q / \partial x$",
-            r"$\Phi_3$: $\partial q / \partial y$",
-            r"$\Phi_4$: $\partial^2 q / \partial x \partial y$",
+            r"$\Phi_2$: $\partial q' / \partial x$",
+            r"$\Phi_3$: $\partial q' / \partial y$",
+            r"$\Phi_4$: $\partial^2 q' / \partial x \partial y$",
         ]
 
     fields = [phi_int, phi_dx, phi_dy, phi_def]

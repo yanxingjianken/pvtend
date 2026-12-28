@@ -17,14 +17,14 @@ class TestSignRule:
 
     @pytest.mark.parametrize("key", [
         "v", "v_anom_3d", "v_rot_anom", "v_har_anom", "v_rot_anom_residual_ppvi",
-        "pv_anom_dy_3d", "pv_total_dy", "pv_dx_dy", "pv_total_dx_dy_3d",
+        "pv_anom_dy_3d", "pv_total_dy", "pv_dx_dy", "pv_total_dx_dy_3d", "pv_anom_dx_dy",
         "u_dy", "v_dx",
     ])
     def test_odd_number_of_y_factors_negates(self, key):
         assert negates_across_pole(key)
 
     @pytest.mark.parametrize("key", [
-        "theta", "theta_dot", "pv_bar_dp", "pv_anom_dt", "pv_dx_dx_3d", "pv_dy_dy",
+        "theta", "theta_dot", "pv_bar_dp", "pv_anom_dt", "pv_dx_dx_3d", "pv_dy_dy", "pv_anom_dx_dx", "pv_anom_dy_dy_3d",
         "u", "u_3d", "u_bar", "u_rot", "u_div_adiabatic", "u_rot_anom_ppvi_upper_p_3d",
         "u_rot_anom_sph_3d", "pv_bar_dx", "pv_total_dx", "pv_dx_3d",
         "u_anom_pv_bar_dx_3d", "v_bar_pv_anom_dy", "u_div_adiabatic_pv_anom_dx",

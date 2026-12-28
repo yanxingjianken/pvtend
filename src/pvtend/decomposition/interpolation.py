@@ -14,7 +14,7 @@ def lerp_fields(
     fields_prev: dict[str, np.ndarray],
     fields_curr: dict[str, np.ndarray],
     alpha: float = 0.75,
-    keys: tuple[str, ...] = ("pv_anom", "pv_dx", "pv_dy"),
+    keys: tuple[str, ...] = ("pv_anom", "pv_anom_dx", "pv_anom_dy"),
 ) -> dict[str, np.ndarray]:
     """Linearly interpolate selected 2-D fields between two time-steps.
 
@@ -23,7 +23,8 @@ def lerp_fields(
         fields_curr: NPZ dict at dh.
         alpha: Interpolation weight for *fields_curr*.
             ``alpha = 0.75`` yields the field 15 min before dh.
-        keys: Field names to interpolate.
+        keys: Field names to interpolate; by default the anomaly and its
+            gradient, the inputs of ``compute_orthogonal_basis``.
 
     Returns:
         Dict mapping each key to ``(1 - alpha) * prev + alpha * curr``.

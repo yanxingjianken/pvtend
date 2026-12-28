@@ -94,8 +94,9 @@ VARS_3D: list[str] = [
     "u_div_adiabatic", "v_div_adiabatic",
     "u_div_qg_diabatic", "v_div_qg_diabatic",
     "w_adiabatic", "w_diabatic", "w_qg_diabatic",
-    # Second-order PV derivatives (full field)
+    # Second-order PV derivatives (total field, anomaly)
     "pv_total_dx_dx", "pv_total_dy_dy", "pv_total_dx_dy",
+    "pv_anom_dx_dx", "pv_anom_dy_dy", "pv_anom_dx_dy",
 ]
 
 # Variables extracted from the DS for each patch
@@ -115,8 +116,9 @@ _EXTRACT_VARS = [
     "u_rot_anom", "u_div_anom", "u_har_anom",
     "v_rot_anom", "v_div_anom", "v_har_anom",
     "z_bar", "t_bar",
-    # Second-order PV derivatives
+    # Second-order PV derivatives (total field, anomaly)
     "pv_total_dx_dx", "pv_total_dy_dy", "pv_total_dx_dy",
+    "pv_anom_dx_dx", "pv_anom_dy_dy", "pv_anom_dx_dy",
 ]
 
 
@@ -1398,10 +1400,11 @@ def with_derivs_for_window(
     ds["pv_bar_dt"] = _ddt_da(ds.pv_bar)
     ds["pv_dt"] = _ddt_da(ds.pv)
 
-    # --- Second-order PV derivatives (full field, for 6-basis decomposition) ---
-    ds["pv_total_dx_dx"] = _ddx_periodic_da(ds.pv_total_dx)
-    ds["pv_total_dy_dy"] = _ddy_da(ds.pv_total_dy)
-    ds["pv_total_dx_dy"] = _ddy_da(ds.pv_total_dx)
+    # --- Second-order PV derivatives (the anomaly's enter the deformation bases) ---
+    for part in ("total", "anom"):
+        ds[f"pv_{part}_dx_dx"] = _ddx_periodic_da(ds[f"pv_{part}_dx"])
+        ds[f"pv_{part}_dy_dy"] = _ddy_da(ds[f"pv_{part}_dy"])
+        ds[f"pv_{part}_dx_dy"] = _ddy_da(ds[f"pv_{part}_dx"])
 
     # --- θ and Q terms (Emanuel 1987 / Tamarin & Kaspi 2016 LHR) ---
     kappa = 0.286
@@ -2046,6 +2049,9 @@ class TendencyComputer:
                     pv_anom_dy=vw(cube3d["pv_anom_dy"]),
                     pv_anom_dp=vw(cube3d["pv_anom_dp"]),
                     pv_anom_dt=vw(cube3d["pv_anom_dt"]),
+                    pv_anom_dx_dx=vw(cube3d["pv_anom_dx_dx"]),
+                    pv_anom_dy_dy=vw(cube3d["pv_anom_dy_dy"]),
+                    pv_anom_dx_dy=vw(cube3d["pv_anom_dx_dy"]),
                     t=vw(cube3d["t"]),
                     theta=vw(cube3d["theta"]),
                     theta_dt=vw(cube3d["theta_dt"]),
@@ -2203,6 +2209,9 @@ class TendencyComputer:
                     pv_anom_dy_3d=cube3d["pv_anom_dy"],
                     pv_anom_dp_3d=cube3d["pv_anom_dp"],
                     pv_anom_dt_3d=cube3d["pv_anom_dt"],
+                    pv_anom_dx_dx_3d=cube3d["pv_anom_dx_dx"],
+                    pv_anom_dy_dy_3d=cube3d["pv_anom_dy_dy"],
+                    pv_anom_dx_dy_3d=cube3d["pv_anom_dx_dy"],
                     theta_3d=cube3d["theta"],
                     theta_dt_3d=cube3d["theta_dt"],
                     theta_dot_3d=cube3d["theta_dot"],

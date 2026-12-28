@@ -41,9 +41,9 @@ def plot_coefficient_curves(
         "beta": r"$\beta$ (intensification) [s$^{-1}$]",
         "ax": r"$\alpha_x$ (zonal propagation) [m/s]",
         "ay": r"$\alpha_y$ (meridional propagation) [m/s]",
-        "gamma1": r"$\gamma_1$ ($\partial^2/\partial x\partial y$ deformation) [km$^2$/s]",
-        "gamma2": r"$\gamma_2$ ($\partial^2/\partial x^2-\partial^2/\partial y^2$ deformation) [km$^2$/s]",
-        "sigma": r"$\sigma$ (Laplacian diffusion) [km$^2$/s]",
+        "gamma1": r"$\gamma_1$ ($\partial^2/\partial x\partial y$ deformation) [m$^2$/s]",
+        "gamma2": r"$\gamma_2$ ($\partial^2/\partial x^2-\partial^2/\partial y^2$ deformation) [m$^2$/s]",
+        "sigma": r"$\sigma$ (Laplacian diffusion) [m$^2$/s]",
     }
     default_colors = {
         "beta": "C0",

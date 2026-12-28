@@ -52,7 +52,7 @@ def test_pure_strain_stretch_axis(phi_deg):
         warnings.simplefilter("ignore")
         basis = compute_orthogonal_basis(
             q, gx, gy, deg, deg,
-            pv_dx_dy=_ddy(gx), pv_dx_dx=_ddx(gx), pv_dy_dy=_ddy(gy),
+            pv_anom_dx_dy=_ddy(gx), pv_anom_dx_dx=_ddx(gx), pv_anom_dy_dy=_ddy(gy),
             mask="< -5e-8", apply_smoothing=True, smoothing_deg=3.0,
             grid_spacing=GRID_DEG, include_lap=False,
         )

@@ -13,36 +13,36 @@ class TestLerpFields:
     """Linear interpolation between two snapshots."""
 
     def test_alpha_zero_returns_prev(self):
-        prev = {"pv_anom": np.ones((5, 5)), "pv_dx": np.zeros((5, 5)),
-                "pv_dy": np.full((5, 5), 2.0)}
-        curr = {"pv_anom": np.full((5, 5), 10.0), "pv_dx": np.ones((5, 5)),
-                "pv_dy": np.full((5, 5), 8.0)}
+        prev = {"pv_anom": np.ones((5, 5)), "pv_anom_dx": np.zeros((5, 5)),
+                "pv_anom_dy": np.full((5, 5), 2.0)}
+        curr = {"pv_anom": np.full((5, 5), 10.0), "pv_anom_dx": np.ones((5, 5)),
+                "pv_anom_dy": np.full((5, 5), 8.0)}
         out = lerp_fields(prev, curr, alpha=0.0)
         np.testing.assert_array_equal(out["pv_anom"], prev["pv_anom"])
-        np.testing.assert_array_equal(out["pv_dx"], prev["pv_dx"])
-        np.testing.assert_array_equal(out["pv_dy"], prev["pv_dy"])
+        np.testing.assert_array_equal(out["pv_anom_dx"], prev["pv_anom_dx"])
+        np.testing.assert_array_equal(out["pv_anom_dy"], prev["pv_anom_dy"])
 
     def test_alpha_one_returns_curr(self):
-        prev = {"pv_anom": np.zeros((5, 5)), "pv_dx": np.zeros((5, 5)),
-                "pv_dy": np.zeros((5, 5))}
-        curr = {"pv_anom": np.ones((5, 5)), "pv_dx": np.full((5, 5), 3.0),
-                "pv_dy": np.full((5, 5), 7.0)}
+        prev = {"pv_anom": np.zeros((5, 5)), "pv_anom_dx": np.zeros((5, 5)),
+                "pv_anom_dy": np.zeros((5, 5))}
+        curr = {"pv_anom": np.ones((5, 5)), "pv_anom_dx": np.full((5, 5), 3.0),
+                "pv_anom_dy": np.full((5, 5), 7.0)}
         out = lerp_fields(prev, curr, alpha=1.0)
         np.testing.assert_array_equal(out["pv_anom"], curr["pv_anom"])
 
     def test_alpha_075_linear(self):
-        prev = {"pv_anom": np.zeros((3, 3)), "pv_dx": np.zeros((3, 3)),
-                "pv_dy": np.zeros((3, 3))}
-        curr = {"pv_anom": np.full((3, 3), 4.0), "pv_dx": np.full((3, 3), 8.0),
-                "pv_dy": np.full((3, 3), 12.0)}
+        prev = {"pv_anom": np.zeros((3, 3)), "pv_anom_dx": np.zeros((3, 3)),
+                "pv_anom_dy": np.zeros((3, 3))}
+        curr = {"pv_anom": np.full((3, 3), 4.0), "pv_anom_dx": np.full((3, 3), 8.0),
+                "pv_anom_dy": np.full((3, 3), 12.0)}
         out = lerp_fields(prev, curr, alpha=0.75)
         np.testing.assert_allclose(out["pv_anom"], 3.0)
-        np.testing.assert_allclose(out["pv_dx"], 6.0)
-        np.testing.assert_allclose(out["pv_dy"], 9.0)
+        np.testing.assert_allclose(out["pv_anom_dx"], 6.0)
+        np.testing.assert_allclose(out["pv_anom_dy"], 9.0)
 
     def test_invalid_alpha_raises(self):
-        d = {"pv_anom": np.zeros((2, 2)), "pv_dx": np.zeros((2, 2)),
-             "pv_dy": np.zeros((2, 2))}
+        d = {"pv_anom": np.zeros((2, 2)), "pv_anom_dx": np.zeros((2, 2)),
+             "pv_anom_dy": np.zeros((2, 2))}
         with pytest.raises(ValueError, match="alpha must be in"):
             lerp_fields(d, d, alpha=1.5)
         with pytest.raises(ValueError, match="alpha must be in"):
@@ -81,12 +81,12 @@ class TestBasisPrevAPI:
         # Manual lerp then basis
         alpha = 0.75
         lerped = lerp_fields(
-            {"pv_anom": prev_anom, "pv_dx": prev_dx, "pv_dy": prev_dy},
-            {"pv_anom": curr_anom, "pv_dx": curr_dx, "pv_dy": curr_dy},
+            {"pv_anom": prev_anom, "pv_anom_dx": prev_dx, "pv_anom_dy": prev_dy},
+            {"pv_anom": curr_anom, "pv_anom_dx": curr_dx, "pv_anom_dy": curr_dy},
             alpha=alpha,
         )
         basis_manual = compute_orthogonal_basis(
-            lerped["pv_anom"], lerped["pv_dx"], lerped["pv_dy"],
+            lerped["pv_anom"], lerped["pv_anom_dx"], lerped["pv_anom_dy"],
             x_rel, y_rel, apply_smoothing=False,
         )
 
@@ -95,8 +95,8 @@ class TestBasisPrevAPI:
             curr_anom, curr_dx, curr_dy, x_rel, y_rel,
             apply_smoothing=False,
             pv_anom_prev=prev_anom,
-            pv_dx_prev=prev_dx,
-            pv_dy_prev=prev_dy,
+            pv_anom_dx_prev=prev_dx,
+            pv_anom_dy_prev=prev_dy,
             interp_alpha=alpha,
         )
 
@@ -126,5 +126,5 @@ class TestBasisPrevAPI:
             compute_orthogonal_basis(
                 pv_anom, pv_dx, pv_dy, x_rel, y_rel,
                 pv_anom_prev=pv_anom,
-                pv_dx_prev=pv_dx,     # 2 of 3
+                pv_anom_dx_prev=pv_dx,     # 2 of 3
             )

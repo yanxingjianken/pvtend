@@ -55,7 +55,7 @@ The CSVs are the inputs for `pvtend-pipeline compute`, which extracts event-cent
 - **QG omega solver**: Hoskins Q-vector formulation with **two methods**: LOG20/SIP (default, Numba-accelerated 3-D elliptic, Li & O'Gorman 2020) and SP19 (Steinfeld & Pfahl 2019 empirical 1/3 scaling). Optional `center_lat` for dynamic f₀. **Divergence guard (v2.23)**: a SIP solve whose final residual ratio is not finite or above one (the 0.93 relaxation runs away on the anisotropic 75–85 N rows of some events and returns 1e38 Pa/s with no error) is restarted from the same initial state at α = 0.5; converged solves are untouched (byte-identical output), and every NPZ records `omega_sip_final_residual/alpha/iters/retried/diverged_{adiabatic,qg_diabatic,lhr_moist}` for the blow-up scan (`--fields sip`).
 - **Helmholtz decomposition**: Spherical vorticity/divergence (with tan φ/a metric), conservative spherical Poisson solver (FFT in lon + tridiagonal in lat), spectral gradient for wind recovery — all on the full NH grid. Since v2.10 a **spherical-harmonic backend** (`pvtend.sh_ops`, via `pyspharm`) is the default (`method="spectral"`); legacy FFT path remains as `method="fft"`. NH inputs are parity-mirrored to the global sphere, giving a near-zero harmonic residual.
 - **Four-way omega decomposition**: ω_dry (QG A+B), ω_qg_moist (term C via ∂T/∂t), ω_emanuel_moist (Emanuel LHR), ω_moist (full residual), with corresponding divergent winds recovered by **independent** spherical Poisson inversion (verified linear to machine precision)
-- **Orthogonal basis decomposition**: Projects PV tendency onto intensification (β), propagation (αx, αy), and deformation (γ) modes. Built-in **temporal down-scaling** (bi-linear interpolation, α = 0.75 by default) from hourly to 15-minute evaluation instants via `_next` keyword arguments. **Single-blob selection**: when the threshold mask produces multiple disconnected regions, only the connected component enclosing (or nearest to) the patch centre is retained
+- **Orthogonal basis decomposition**: Projects PV tendency onto intensification (β), propagation (αx, αy), and deformation (γ) modes, whose bases are the PV anomaly q′ and its derivatives (∂q′/∂x, ∂q′/∂y, …). Optional **temporal down-scaling** (bi-linear interpolation with weight `interp_alpha`) from hourly to 15-minute evaluation instants via `_prev` keyword arguments. **Single-blob selection**: when the threshold mask produces multiple disconnected regions, only the connected component enclosing (or nearest to) the patch centre is retained
 - **RWB detection**: Two classification methods — **bay** (path-order, recommended with circumpolar-cropped contours) and **tilt** (centerline slope ±0.15 dead zone). Circumpolar-first contour extraction for robust NH analysis. Each event-stage is labelled **AWB / CWB / Omega (both bays) / NEUTRAL**. The single-field public API `pvtend.classify.classify_z_field(z2d, x_rel, y_rel)` + `label_from_flags(...)` classifies one 2-D Z patch on any grid; `pvtend-pipeline classify --patches <.npz|.nc>` classifies a pre-extracted patch stack (e.g. CESM f09) to a label CSV (the NPZ tree → PKL stays the default).
 - **Composite lifecycle**: Multi-stage ensemble averaging with onset/peak/decay staging
 - **NaN-safe throughout**: All grid, derivative, solver, bootstrap, and plotting routines use `nanmean`/`nanpercentile` to handle partial-NaN edge events without corrupting composites or flipping projection signs
@@ -118,8 +118,8 @@ dy = grid.dy           # meridional spacing [m]
 # Compute zonal derivative
 dfdx = ddx(field, dx_arr, periodic=False)
 
-# Orthogonal basis decomposition
-basis = compute_orthogonal_basis(pv_anom, pv_dx, pv_dy, x_rel, y_rel)
+# Orthogonal basis decomposition: the PV anomaly q' and its derivatives
+basis = compute_orthogonal_basis(pv_anom, pv_anom_dx, pv_anom_dy, x_rel, y_rel)
 result = project_field(tendency, basis)
 print(f"β = {result['beta']:.3e}")  # intensification rate
 ```
@@ -307,7 +307,7 @@ website/
 
 ## Example Notebooks
 
-Notebooks using **real ERA5 blocking event data** from the `composite_blocking_tempest`, `composite_prp_tempest` (single event npz), `tempest_extreme_4_basis/outputs`, and `tempest_extreme_4_basis/outputs_prp` (composite pkl) pipeline:
+Notebooks using **real ERA5 blocking event data**: per-event NPZ files under `outputs/era5_blocking`, `outputs/era5_prp` and `outputs/era5_blocking_track425` (every hour around the onset of one event), and composite PKL files under `outputs/era5_blocking_onset_lifecycle` and `tempest_extreme_4_basis/outputs`:
 
 | Notebook | Description |
 |----------|-------------|
@@ -315,7 +315,7 @@ Notebooks using **real ERA5 blocking event data** from the `composite_blocking_t
 | [`00_idealized_5basis`](examples/00_idealized_5basis.ipynb) | Idealized single negative Gaussian PV anomaly matching paper Figure 3: prescribed β/αx/αy/γ₁/γ₂, 5-basis visualisation, projection & reconstruction |
 | [`01_rwb_and_derivatives`](examples/01_rwb_and_derivatives.ipynb) | Grid setup, `ddx`/`ddy`/`ddp` derivatives, RWB detection on a real event |
 | [`02_helmholtz_and_qg_omega`](examples/02_helmholtz_and_qg_omega.ipynb) | 3-D Helmholtz decomposition, QG omega (LOG20 vs SP19), moist/dry ω split |
-| [`03_six_basis_projection`](examples/03_six_basis_projection.ipynb) | Orthogonal 6-basis (Φ₁–Φ₆), project dq'/dt → β/αx/αy/γ₁/γ₂/σ, lifecycle curves |
+| [`03_six_basis_projection`](examples/03_six_basis_projection.ipynb) | Orthogonal 6-basis (Φ₁–Φ₆: q′ and its derivatives), project ∂q/∂t → β/αx/αy/γ₁/γ₂/σ, lifecycle curves |
 | [`03_six_basis_projection_composite`](examples/03_six_basis_projection_composite.ipynb) | ↳ *Composite variant*: 6-basis projection averaged across multiple events |
 | [`03c_six_basis_cyclone`](examples/03c_six_basis_cyclone.ipynb) | ↳ *Cyclone variant*: 6-basis projection for a 300 hPa cyclone (PV > 0), lifecycle + budget closure |
 | [`03prp_six_basis_anticyclone_timed_bases`](examples/03prp_six_basis_anticyclone_timed_bases.ipynb) | ↳ *Anticyclone variant*: 6-basis projection for a 300 hPa anticyclone (PV < 0, `mask="< -2e-7"`), current-time basis |

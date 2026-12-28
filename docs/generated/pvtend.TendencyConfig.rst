@@ -36,7 +36,11 @@
       ~TendencyConfig.n_workers
       ~TendencyConfig.output_dir
       ~TendencyConfig.partial_at_pole
+      ~TendencyConfig.ppvi_lmax
+      ~TendencyConfig.ppvi_newton_max_steps
       ~TendencyConfig.ppvi_pieces
+      ~TendencyConfig.ppvi_solver_nlat
+      ~TendencyConfig.ppvi_solver_nlon
       ~TendencyConfig.qg_omega_method
       ~TendencyConfig.skip_existing
       ~TendencyConfig.source

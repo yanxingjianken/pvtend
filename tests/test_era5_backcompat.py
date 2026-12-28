@@ -226,6 +226,30 @@ def test_era5_event_end_to_end(era5_tree, tmp_path):
         assert int(z["track_id"]) == 42
 
 
+def test_npz_holds_the_second_derivatives_of_the_anomaly(era5_tree, tmp_path):
+    """The deformation bases need them, per level and as the vertical average."""
+    from pvtend.constants import H_SCALE, R_EARTH
+    from pvtend.tendency import TendencyComputer
+
+    TendencyComputer(_config(era5_tree, tmp_path)).process_event(
+        "onset", track_id=42, lat0=18.0, lon0=-30.0, base_ts=pd.Timestamp(f"{YEAR}-{MONTH:02d}-02 00:00"))
+    with np.load(next(Path(tmp_path).rglob("*.npz")), allow_pickle=False) as z:
+        lat, x, gx, gy = z["lat_vec"], z["X_rel"][0], z["pv_anom_dx_3d"], z["pv_anom_dy_3d"]
+        dy = np.deg2rad(lat[1] - lat[0]) * R_EARTH
+        dx = np.deg2rad(x[1] - x[0]) * R_EARTH * np.cos(np.deg2rad(lat[1:-1]))[:, None]
+        expected = {
+            "dx_dx": (gx[:, 1:-1, 2:] - gx[:, 1:-1, :-2]) / (2 * dx),
+            "dy_dy": (gy[:, 2:, 1:-1] - gy[:, :-2, 1:-1]) / (2 * dy),
+            "dx_dy": (gx[:, 2:, 1:-1] - gx[:, :-2, 1:-1]) / (2 * dy),
+        }
+        upper = np.isin(z["levels"], [400, 300, 250, 200])
+        weight = np.exp(-z["z_3d"][upper] / H_SCALE)
+        for name, want in expected.items():
+            field = z[f"pv_anom_{name}_3d"]
+            np.testing.assert_allclose(field[:, 1:-1, 1:-1], want, rtol=1e-6, atol=1e-6 * np.abs(want).max())
+            np.testing.assert_allclose(z[f"pv_anom_{name}"], (weight * field[upper]).sum(0) / weight.sum(0), rtol=1e-6)
+
+
 def test_file_keys_cover_the_pad_at_a_month_boundary(era5_tree, tmp_path):
     """A one-instant dh range must still open the neighbouring month.
 

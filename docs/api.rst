@@ -661,11 +661,19 @@ captures a distinct dynamical mode of blocking intensification /
 weakening:
 
 1. :math:`\Phi_1 = q'` — PV anomaly (intensification / weakening)
-2. :math:`\Phi_2 = \partial q/\partial x` — Zonal gradient (zonal propagation)
-3. :math:`\Phi_3 = \partial q/\partial y` — Meridional gradient (meridional propagation)
-4. :math:`\Phi_4 = \partial^2 q/\partial x\,\partial y` — cross-derivative deformation (:math:`\gamma_1`)
-5. :math:`\Phi_5 = \partial^2 q/\partial x^2 - \partial^2 q/\partial y^2` — second deformation pattern (:math:`\gamma_2`); for a circular Gaussian anomaly :math:`\gamma_1/2` and :math:`\gamma_2` are the two components of one strain, with axes 45° apart
-6. :math:`\Phi_6 = \partial^2 q/\partial x^2 + \partial^2 q/\partial y^2` — Laplacian dispersion (:math:`\sigma`)
+2. :math:`\Phi_2 = \partial q'/\partial x` — Zonal gradient (zonal propagation)
+3. :math:`\Phi_3 = \partial q'/\partial y` — Meridional gradient (meridional propagation)
+4. :math:`\Phi_4 = \partial^2 q'/\partial x\,\partial y` — cross-derivative deformation (:math:`\gamma_1`)
+5. :math:`\Phi_5 = \partial^2 q'/\partial x^2 - \partial^2 q'/\partial y^2` — second deformation pattern (:math:`\gamma_2`); for a circular Gaussian anomaly :math:`\gamma_1/2` and :math:`\gamma_2` are the two components of one strain, with axes 45° apart
+6. :math:`\Phi_6 = \partial^2 q'/\partial x^2 + \partial^2 q'/\partial y^2` — Laplacian dispersion (:math:`\sigma`)
+
+All bases are the PV anomaly :math:`q'` and its derivatives.  An anomaly that moves
+with velocity :math:`\mathbf{c}` has the tendency :math:`-\mathbf{c}\cdot\nabla q'`; the
+climatological gradient does not move with it, so gradients of the total PV
+would bias :math:`a_x` and :math:`a_y`.  The fields are ``pv_anom_dx``, ``pv_anom_dy``,
+``pv_anom_dx_dy``, ``pv_anom_dx_dx`` and ``pv_anom_dy_dy`` of the event NPZ files; files
+written before 3.1 lack the last three, which :func:`compute_orthogonal_basis`
+then takes by finite differences.
 
 The projection coefficients :math:`\beta, a_x, a_y, \gamma_1, \gamma_2, \sigma`
 quantify each term's contribution to the blocking lifecycle at each timestep.
@@ -713,9 +721,9 @@ Temporal down-scaling (bi-linear interpolation)
 
 :func:`compute_orthogonal_basis` supports **temporal down-scaling** from
 hourly ERA5 snapshots to a sub-hourly evaluation instant via built-in
-bi-linear interpolation.  When the ``pv_anom_prev``, ``pv_dx_prev``,
-``pv_dy_prev``, and (optionally) ``pv_dx_dy_prev``, ``pv_dx_dx_prev``,
-``pv_dy_dy_prev`` keyword arguments are supplied (the fields at hour
+bi-linear interpolation.  When the ``pv_anom_prev``, ``pv_anom_dx_prev``,
+``pv_anom_dy_prev``, and (optionally) ``pv_anom_dx_dy_prev``,
+``pv_anom_dx_dx_prev``, ``pv_anom_dy_dy_prev`` keyword arguments are supplied (the fields at hour
 *dh − 1*), the positional fields (at hour *dh*) are interpolated before
 basis construction:
 
@@ -731,7 +739,7 @@ effectively down-scaling from 1-hour to 15-minute temporal resolution.
 Because linear interpolation commutes with spatial differentiation on a
 fixed grid, the interpolated gradients satisfy
 :math:`\nabla f_{\alpha} = \alpha\,\nabla f_{dh} + (1-\alpha)\,\nabla f_{dh-1}`,
-and the cross-derivative :math:`\partial^2 q/\partial x\,\partial y`
+and the cross-derivative :math:`\partial^2 q'/\partial x\,\partial y`
 inherits the same property.
 
 .. list-table:: Temporal interpolation parameters
@@ -742,16 +750,16 @@ inherits the same property.
      - Description
    * - ``pv_anom_prev``
      - PV anomaly :math:`q'` at *dh − 1* (the earlier snapshot).
-   * - ``pv_dx_prev``
-     - Zonal PV gradient :math:`\partial q/\partial x` at *dh − 1*.
-   * - ``pv_dy_prev``
-     - Meridional PV gradient :math:`\partial q/\partial y` at *dh − 1*.
-   * - ``pv_dx_dy_prev``
-     - Cross derivative :math:`\partial^2 q/\partial x\,\partial y` at *dh − 1*.
-   * - ``pv_dx_dx_prev``
-     - :math:`\partial^2 q/\partial x^2` at *dh − 1*.
-   * - ``pv_dy_dy_prev``
-     - :math:`\partial^2 q/\partial y^2` at *dh − 1*.
+   * - ``pv_anom_dx_prev``
+     - Zonal gradient :math:`\partial q'/\partial x` at *dh − 1*.
+   * - ``pv_anom_dy_prev``
+     - Meridional gradient :math:`\partial q'/\partial y` at *dh − 1*.
+   * - ``pv_anom_dx_dy_prev``
+     - Cross derivative :math:`\partial^2 q'/\partial x\,\partial y` at *dh − 1*.
+   * - ``pv_anom_dx_dx_prev``
+     - :math:`\partial^2 q'/\partial x^2` at *dh − 1*.
+   * - ``pv_anom_dy_dy_prev``
+     - :math:`\partial^2 q'/\partial y^2` at *dh − 1*.
    * - ``interp_alpha``
      - Weight for the positional (current-dh) fields (default **1.0**).
        Set to 0.75 for 15-min before dh, or 0 to use only dh − 1.
@@ -1122,17 +1130,17 @@ Composite explorer
 :func:`~pvtend.plotting.plot_var` is a **self-contained** single-variable
 composite viewer that loads NPZ events, computes a bootstrap significance
 mask (N = 1000, 95 % CI by default), and optionally projects onto the
-orthogonal basis.  When ``projection=True`` the basis is built from
-temporally interpolated fields (bi-linear, :math:`\alpha = 0.75` by
-default, i.e. dh − 15 min) using the ``_next`` API of
-:func:`compute_orthogonal_basis`.
+orthogonal basis.  When ``projection=True`` the basis is built by
+:func:`compute_orthogonal_basis` from the composite PV anomaly of the same
+hour and its gradients.
 
 **Two layout modes:**
 
 * ``projection=False`` → **2-panel** figure: composite mean + hatched
   bootstrap significance.
-* ``projection=True``  → **6-panel** figure: adds 2 × 2 projection rows
-  (INT / PRP / DEF / Residual) with β, αₓ, αy, γ in the subtitle.
+* ``projection=True``  → **8-panel** figure: adds six projection panels
+  (INT / PRP / DEF₁ / DEF₂ / LAP / Residual) with β, αₓ, αy, γ₁, γ₂, σ in
+  the subtitle.
 
 **Supported options:**
 
@@ -1153,7 +1161,7 @@ default, i.e. dh − 15 min) using the ``_next`` API of
    * - ``var_spec``
      - ``str``, ``list[str]`` (``'-'``-negation), or ``callable(event)``
    * - ``projection``
-     - ``True`` for 6-panel, ``False`` for 2-panel
+     - ``True`` for 8-panel, ``False`` for 2-panel
    * - ``use_sig_mask``
      - If ``True`` (default), zero out non-significant grid points before
        projection; set ``False`` to project the full composite mean.

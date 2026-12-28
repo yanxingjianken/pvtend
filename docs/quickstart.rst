@@ -68,7 +68,7 @@ decomposition), and visualise them.
 Orthogonal basis decomposition
 ------------------------------
 
-Using the derivatives from above, build the **six** orthogonal bases
+Using the derivatives of the anomaly from above, build the **six** orthogonal bases
 (Φ₁ intensification / Φ₂–Φ₃ propagation / Φ₄–Φ₅ deformation /
 Φ₆ Laplacian) via Gram-Schmidt, project the PV tendency, and compare
 the reconstruction with the original.
@@ -84,8 +84,8 @@ the reconstruction with the original.
 
    basis = compute_orthogonal_basis(
        pv_anom=q0,
-       pv_dx=dq_dx,
-       pv_dy=dq_dy,
+       pv_anom_dx=dq_dx,
+       pv_anom_dy=dq_dy,
        x_rel=x_deg,
        y_rel=y_deg,
        mask="< 0",

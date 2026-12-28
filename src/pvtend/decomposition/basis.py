@@ -1,16 +1,21 @@
 """Orthogonal six-basis construction for PV tendency decomposition.
 
-The six basis fields:
-    Φ₁ = q'                      (PV anomaly — intensification)
-    Φ₂ = ∂q/∂x                   (zonal gradient — zonal propagation)
-    Φ₃ = ∂q/∂y                   (meridional gradient — meridional propagation)
-    Φ₄ = ∂²q/∂x∂y                (cross-derivative deformation)
-    Φ₅ = ∂²q/∂x² − ∂²q/∂y²      (diagonal-difference deformation)
+The six basis fields, all built from the PV anomaly q':
+    Φ₁ = q'                       (intensification)
+    Φ₂ = ∂q'/∂x                   (zonal propagation)
+    Φ₃ = ∂q'/∂y                   (meridional propagation)
+    Φ₄ = ∂²q'/∂x∂y                (cross-derivative deformation)
+    Φ₅ = ∂²q'/∂x² − ∂²q'/∂y²      (diagonal-difference deformation)
+    Φ₆ = ∂²q'/∂x² + ∂²q'/∂y²      (Laplacian — diffusion)
+
+An anomaly that moves with velocity c without changing shape has the tendency
+−c·∇q'. The climatological PV gradient does not move with it, so it has no
+place in Φ₂ and Φ₃: a total-PV ∂q/∂y overlaps with q' and gives a wrong
+meridional velocity.
 
 Φ₄ and Φ₅ are both strain patterns: for a circular Gaussian anomaly their
 coefficients γ₁/2 and γ₂ are the two components of one strain field, with
 axes 45° apart (see :mod:`pvtend.decomposition.projection`).
-    Φ₆ = ∂²q/∂x² + ∂²q/∂y²      (Laplacian — diffusion)
 
 Processing order:
     1. Load raw fields in SI units
@@ -22,6 +27,7 @@ Processing order:
 
 from __future__ import annotations
 
+import functools
 import math
 import re
 import warnings
@@ -39,13 +45,43 @@ from ..constants import MASK_PV_THRESHOLD as _DEFAULT_MASK_THRESHOLD
 
 # Fixed pre-normalization constants (legacy — kept for backward compat)
 PRENORM_PHI1: float = 1e6   # q' (PVU)
-PRENORM_PHI2: float = 1e12  # ∂q/∂x (PVU/m)
-PRENORM_PHI3: float = 1e12  # ∂q/∂y (PVU/m)
-PRENORM_PHI4: float = 1e18  # ∂²q/∂x∂y (PVU/m²)
-PRENORM_PHI5: float = 1e18  # ∂²q/∂x²−∂²q/∂y² (PVU/m²)
-PRENORM_PHI6: float = 1e18  # ∂²q/∂x²+∂²q/∂y² (PVU/m²)
+PRENORM_PHI2: float = 1e12  # ∂q'/∂x (PVU/m)
+PRENORM_PHI3: float = 1e12  # ∂q'/∂y (PVU/m)
+PRENORM_PHI4: float = 1e18  # ∂²q'/∂x∂y (PVU/m²)
+PRENORM_PHI5: float = 1e18  # ∂²q'/∂x²−∂²q'/∂y² (PVU/m²)
+PRENORM_PHI6: float = 1e18  # ∂²q'/∂x²+∂²q'/∂y² (PVU/m²)
 
 R_EARTH = 6.371e6  # m
+
+# Keyword names accepted up to 3.0 → current names
+_PREVIOUS_NAMES: Dict[str, str] = {
+    f"pv_{d}{when}": f"pv_anom_{d}{when}"
+    for d in ("dx", "dy", "dx_dy", "dx_dx", "dy_dy")
+    for when in ("", "_prev")
+}
+
+
+def _accept_previous_names(func):
+    """Let ``func`` take the gradients under their 3.0 keyword names, with a warning."""
+
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        given = [name for name in _PREVIOUS_NAMES if name in kwargs]
+        for name in given:
+            if _PREVIOUS_NAMES[name] in kwargs:
+                raise TypeError(
+                    f"{func.__name__}() got both {name} and {_PREVIOUS_NAMES[name]}"
+                )
+            kwargs[_PREVIOUS_NAMES[name]] = kwargs.pop(name)
+        if given:
+            warnings.warn(
+                f"{func.__name__}: the bases are derivatives of the PV anomaly q'; rename "
+                + ", ".join(f"{name} to {_PREVIOUS_NAMES[name]}" for name in given) + ".",
+                DeprecationWarning, stacklevel=2,
+            )
+        return func(*args, **kwargs)
+
+    return wrapper
 
 
 @dataclass(frozen=True)
@@ -56,9 +92,9 @@ class OrthogonalBasisFields:
         phi_int: Intensification basis (Φ₁).
         phi_dx: Zonal propagation basis (Φ₂).
         phi_dy: Meridional propagation basis (Φ₃).
-        phi_def: Cross-derivative deformation basis (Φ₄ = ∂²q/∂x∂y).
-        phi_strain: Second deformation basis (Φ₅ = ∂²q/∂x² − ∂²q/∂y²).
-        phi_lap: Laplacian/diffusion basis (Φ₆ = ∂²q/∂x² + ∂²q/∂y²).
+        phi_def: Cross-derivative deformation basis (Φ₄ = ∂²q'/∂x∂y).
+        phi_strain: Second deformation basis (Φ₅ = ∂²q'/∂x² − ∂²q'/∂y²).
+        phi_lap: Laplacian/diffusion basis (Φ₆ = ∂²q'/∂x² + ∂²q'/∂y²).
         weights: 2D weighting array.
         mask: Boolean mask for valid grid points.
         x_rel: 1D relative x coordinates.
@@ -148,59 +184,62 @@ def gram_schmidt_orthogonalize(
     return ortho, norms
 
 
+@_accept_previous_names
 def compute_quadrupole_basis(
-    pv_dx: np.ndarray, y_rel: np.ndarray,
+    pv_anom_dx: np.ndarray, y_rel: np.ndarray,
     *,
     center_lat: float = 60.0,
 ) -> np.ndarray:
-    """Compute quadrupole basis as cross-derivative ∂²q/∂x∂y.
+    """Compute quadrupole basis as cross-derivative ∂²q'/∂x∂y.
 
     Uses :func:`pvtend.derivatives.ddy` with cos(lat)-independent
     meridional metric (latitude spacing is constant on a lat-lon grid).
 
     Parameters:
-        pv_dx: Zonal PV gradient ∂q/∂x in SI units (PVU/m).
+        pv_anom_dx: Zonal gradient of the anomaly ∂q'/∂x in SI units (PVU/m).
         y_rel: Relative latitude degrees.
         center_lat: Patch centre latitude (degrees N).  Unused for the
             meridional derivative (dy is latitude-independent), but
             kept for API symmetry.
 
     Returns:
-        Cross-derivative ∂²q/∂x∂y (PVU/m²).
+        Cross-derivative ∂²q'/∂x∂y (PVU/m²).
     """
     dy_deg = y_rel[1] - y_rel[0] if len(y_rel) > 1 else 1.5
     dy_m = np.deg2rad(abs(dy_deg)) * R_EARTH
-    return _ddy(np.asarray(pv_dx, dtype=float), dy_m)
+    return _ddy(np.asarray(pv_anom_dx, dtype=float), dy_m)
 
 
+@_accept_previous_names
 def compute_strain_basis(
-    pv_dx_dx: np.ndarray, pv_dy_dy: np.ndarray,
+    pv_anom_dx_dx: np.ndarray, pv_anom_dy_dy: np.ndarray,
 ) -> np.ndarray:
-    """Compute the second deformation basis: ∂²q/∂x² − ∂²q/∂y².
+    """Compute the second deformation basis: ∂²q'/∂x² − ∂²q'/∂y².
 
     Parameters:
-        pv_dx_dx: ∂²q/∂x² in SI units (PVU/m²).
-        pv_dy_dy: ∂²q/∂y² in SI units (PVU/m²).
+        pv_anom_dx_dx: ∂²q'/∂x² in SI units (PVU/m²).
+        pv_anom_dy_dy: ∂²q'/∂y² in SI units (PVU/m²).
 
     Returns:
-        ∂²q/∂x² − ∂²q/∂y² (PVU/m²).
+        ∂²q'/∂x² − ∂²q'/∂y² (PVU/m²).
     """
-    return np.asarray(pv_dx_dx, dtype=float) - np.asarray(pv_dy_dy, dtype=float)
+    return np.asarray(pv_anom_dx_dx, dtype=float) - np.asarray(pv_anom_dy_dy, dtype=float)
 
 
+@_accept_previous_names
 def compute_laplacian_basis(
-    pv_dx_dx: np.ndarray, pv_dy_dy: np.ndarray,
+    pv_anom_dx_dx: np.ndarray, pv_anom_dy_dy: np.ndarray,
 ) -> np.ndarray:
-    """Compute Laplacian (diffusion) basis: ∂²q/∂x² + ∂²q/∂y².
+    """Compute Laplacian (diffusion) basis: ∂²q'/∂x² + ∂²q'/∂y².
 
     Parameters:
-        pv_dx_dx: ∂²q/∂x² in SI units (PVU/m²).
-        pv_dy_dy: ∂²q/∂y² in SI units (PVU/m²).
+        pv_anom_dx_dx: ∂²q'/∂x² in SI units (PVU/m²).
+        pv_anom_dy_dy: ∂²q'/∂y² in SI units (PVU/m²).
 
     Returns:
         Laplacian (PVU/m²).
     """
-    return np.asarray(pv_dx_dx, dtype=float) + np.asarray(pv_dy_dy, dtype=float)
+    return np.asarray(pv_anom_dx_dx, dtype=float) + np.asarray(pv_anom_dy_dy, dtype=float)
 
 
 def auto_prenorm(
@@ -359,16 +398,17 @@ def _select_central_blob(
     return labeled == best_label
 
 
+@_accept_previous_names
 def compute_orthogonal_basis(
     pv_anom: np.ndarray,
-    pv_dx: np.ndarray,
-    pv_dy: np.ndarray,
+    pv_anom_dx: np.ndarray,
+    pv_anom_dy: np.ndarray,
     x_rel: np.ndarray,
     y_rel: np.ndarray,
     *,
-    pv_dx_dy: np.ndarray | None = None,
-    pv_dx_dx: np.ndarray | None = None,
-    pv_dy_dy: np.ndarray | None = None,
+    pv_anom_dx_dy: np.ndarray | None = None,
+    pv_anom_dx_dx: np.ndarray | None = None,
+    pv_anom_dy_dy: np.ndarray | None = None,
     geopotential: np.ndarray | None = None,
     mask: str | bool | np.ndarray | None = "< 0",
     apply_smoothing: bool = True,
@@ -379,28 +419,33 @@ def compute_orthogonal_basis(
     apply_lat_weighting: bool = False,
     prenorm_mode: str = "auto",
     pv_anom_prev: np.ndarray | None = None,
-    pv_dx_prev: np.ndarray | None = None,
-    pv_dy_prev: np.ndarray | None = None,
-    pv_dx_dy_prev: np.ndarray | None = None,
-    pv_dx_dx_prev: np.ndarray | None = None,
-    pv_dy_dy_prev: np.ndarray | None = None,
+    pv_anom_dx_prev: np.ndarray | None = None,
+    pv_anom_dy_prev: np.ndarray | None = None,
+    pv_anom_dx_dy_prev: np.ndarray | None = None,
+    pv_anom_dx_dx_prev: np.ndarray | None = None,
+    pv_anom_dy_dy_prev: np.ndarray | None = None,
     interp_alpha: float = 1.0,
     include_lap: bool = True,
     # Deprecated — retained for backward compatibility
     mask_negative: bool | None = None,
     mask_threshold: float | None = None,
 ) -> OrthogonalBasisFields:
-    """Compute six orthogonal basis fields from composite PV fields.
+    """Compute six orthogonal basis fields from the PV anomaly and its derivatives.
+
+    Every derivative is that of the anomaly q', not of the total PV. The
+    pipeline stores them as ``pv_anom_dx``, ``pv_anom_dy``, ``pv_anom_dx_dy``,
+    ``pv_anom_dx_dx`` and ``pv_anom_dy_dy``; the second-order ones may be left
+    out. The keyword names without ``anom`` (``pv_dx`` ...) are deprecated.
 
     Parameters:
         pv_anom: PV anomaly q' in SI units.
-        pv_dx: Zonal PV gradient ∂q/∂x in SI.
-        pv_dy: Meridional PV gradient ∂q/∂y in SI.
+        pv_anom_dx: Zonal gradient of the anomaly ∂q'/∂x in SI.
+        pv_anom_dy: Meridional gradient of the anomaly ∂q'/∂y in SI.
         x_rel: 1D relative x-coordinates (degrees).
         y_rel: 1D relative y-coordinates (degrees).
-        pv_dx_dy: Pre-computed ∂²q/∂x∂y. Falls back to np.gradient if None.
-        pv_dx_dx: Pre-computed ∂²q/∂x². Falls back to np.gradient if None.
-        pv_dy_dy: Pre-computed ∂²q/∂y². Falls back to np.gradient if None.
+        pv_anom_dx_dy: Pre-computed ∂²q'/∂x∂y. Falls back to np.gradient if None.
+        pv_anom_dx_dx: Pre-computed ∂²q'/∂x². Falls back to np.gradient if None.
+        pv_anom_dy_dy: Pre-computed ∂²q'/∂y². Falls back to np.gradient if None.
         geopotential: Optional geopotential for overlay plots.
         mask: PV anomaly masking specification.  Accepts:
 
@@ -420,7 +465,7 @@ def compute_orthogonal_basis(
         grid_spacing: Grid spacing in degrees.
         center_lat: Approximate latitude of the patch centre (degrees N).
             Used to compute cos(lat)-corrected zonal metric for the
-            second-order derivative fallbacks (``∂²q/∂x²``).  Defaults
+            second-order derivative fallbacks (``∂²q'/∂x²``).  Defaults
             to 60.0°N (typical blocking latitude).  Set to 0.0 to
             recover the old equatorial-metric behaviour.
         apply_lat_weighting: Use cos(lat) weighting, with lat the absolute
@@ -428,16 +473,16 @@ def compute_orthogonal_basis(
         prenorm_mode: ``"auto"`` (default) for per-event runtime
             normalization, or ``"fixed"`` for legacy PRENORM constants.
         pv_anom_prev: PV anomaly q' at dh−1 (the earlier snapshot). If provided,
-            ``pv_dx_prev`` and ``pv_dy_prev`` must also be given.
-        pv_dx_prev: Zonal PV gradient at dh−1.
-        pv_dy_prev: Meridional PV gradient at dh−1.
-        pv_dx_dy_prev: Pre-computed ∂²q/∂x∂y at dh−1.  Optional; when
-            given together with ``pv_dx_dx_prev`` and ``pv_dy_dy_prev``,
+            ``pv_anom_dx_prev`` and ``pv_anom_dy_prev`` must also be given.
+        pv_anom_dx_prev: Zonal gradient of the anomaly at dh−1.
+        pv_anom_dy_prev: Meridional gradient of the anomaly at dh−1.
+        pv_anom_dx_dy_prev: Pre-computed ∂²q'/∂x∂y at dh−1.  Optional; when
+            given together with ``pv_anom_dx_dx_prev`` and ``pv_anom_dy_dy_prev``,
             the second-order derivatives are also interpolated.  When
             omitted the interpolated first-order gradients are used to
             recompute them via finite differences (less accurate).
-        pv_dx_dx_prev: Pre-computed ∂²q/∂x² at dh−1.
-        pv_dy_dy_prev: Pre-computed ∂²q/∂y² at dh−1.
+        pv_anom_dx_dx_prev: Pre-computed ∂²q'/∂x² at dh−1.
+        pv_anom_dy_dy_prev: Pre-computed ∂²q'/∂y² at dh−1.
         interp_alpha: Interpolation weight for the positional (current-dh) fields.
             Default 1.0 uses only the current-dh fields (no interpolation).
         include_lap: Whether to include the Laplacian (Φ₆) basis.
@@ -454,52 +499,52 @@ def compute_orthogonal_basis(
     if mask_negative is not None:
         warnings.warn(
             "mask_negative is deprecated; use mask='< 0' or mask=False instead.",
-            DeprecationWarning, stacklevel=2,
+            DeprecationWarning, stacklevel=3,
         )
     if mask_threshold is not None:
         warnings.warn(
             "mask_threshold is deprecated; use mask='< <value>' instead.",
-            DeprecationWarning, stacklevel=2,
+            DeprecationWarning, stacklevel=3,
         )
     _mask_spec = mask
     if (mask_negative is not None or mask_threshold is not None) and mask == "< 0":
         _mask_spec = None
 
     # --- Optional temporal interpolation ---
-    _prev_fields = (pv_anom_prev, pv_dx_prev, pv_dy_prev)
+    _prev_fields = (pv_anom_prev, pv_anom_dx_prev, pv_anom_dy_prev)
     _prev_given = [f is not None for f in _prev_fields]
     if any(_prev_given):
         if not all(_prev_given):
             raise ValueError(
-                "Provide all three of pv_anom_prev, pv_dx_prev, "
-                "pv_dy_prev, or none of them."
+                "Provide all three of pv_anom_prev, pv_anom_dx_prev, "
+                "pv_anom_dy_prev, or none of them."
             )
         a = float(interp_alpha)
         pv_anom = a * np.asarray(pv_anom, dtype=np.float64) + \
                   (1.0 - a) * np.asarray(pv_anom_prev, dtype=np.float64)
-        pv_dx = a * np.asarray(pv_dx, dtype=np.float64) + \
-                (1.0 - a) * np.asarray(pv_dx_prev, dtype=np.float64)
-        pv_dy = a * np.asarray(pv_dy, dtype=np.float64) + \
-                (1.0 - a) * np.asarray(pv_dy_prev, dtype=np.float64)
+        pv_anom_dx = a * np.asarray(pv_anom_dx, dtype=np.float64) + \
+                (1.0 - a) * np.asarray(pv_anom_dx_prev, dtype=np.float64)
+        pv_anom_dy = a * np.asarray(pv_anom_dy, dtype=np.float64) + \
+                (1.0 - a) * np.asarray(pv_anom_dy_prev, dtype=np.float64)
 
         # Interpolate pre-computed 2nd-order derivatives when available
-        _prev_d2 = (pv_dx_dy_prev, pv_dx_dx_prev, pv_dy_dy_prev)
+        _prev_d2 = (pv_anom_dx_dy_prev, pv_anom_dx_dx_prev, pv_anom_dy_dy_prev)
         _prev_d2_given = [f is not None for f in _prev_d2]
         if any(_prev_d2_given):
             if not all(_prev_d2_given):
                 raise ValueError(
-                    "Provide all three of pv_dx_dy_prev, pv_dx_dx_prev, "
-                    "pv_dy_dy_prev, or none of them."
+                    "Provide all three of pv_anom_dx_dy_prev, pv_anom_dx_dx_prev, "
+                    "pv_anom_dy_dy_prev, or none of them."
                 )
-            if pv_dx_dy is not None:
-                pv_dx_dy = a * np.asarray(pv_dx_dy, dtype=np.float64) + \
-                           (1.0 - a) * np.asarray(pv_dx_dy_prev, dtype=np.float64)
-            if pv_dx_dx is not None:
-                pv_dx_dx = a * np.asarray(pv_dx_dx, dtype=np.float64) + \
-                           (1.0 - a) * np.asarray(pv_dx_dx_prev, dtype=np.float64)
-            if pv_dy_dy is not None:
-                pv_dy_dy = a * np.asarray(pv_dy_dy, dtype=np.float64) + \
-                           (1.0 - a) * np.asarray(pv_dy_dy_prev, dtype=np.float64)
+            if pv_anom_dx_dy is not None:
+                pv_anom_dx_dy = a * np.asarray(pv_anom_dx_dy, dtype=np.float64) + \
+                           (1.0 - a) * np.asarray(pv_anom_dx_dy_prev, dtype=np.float64)
+            if pv_anom_dx_dx is not None:
+                pv_anom_dx_dx = a * np.asarray(pv_anom_dx_dx, dtype=np.float64) + \
+                           (1.0 - a) * np.asarray(pv_anom_dx_dx_prev, dtype=np.float64)
+            if pv_anom_dy_dy is not None:
+                pv_anom_dy_dy = a * np.asarray(pv_anom_dy_dy, dtype=np.float64) + \
+                           (1.0 - a) * np.asarray(pv_anom_dy_dy_prev, dtype=np.float64)
 
     # Step 1: Compute second-order derivative fields (with fallbacks)
     dx_deg = x_rel[1] - x_rel[0] if len(x_rel) > 1 else grid_spacing
@@ -511,6 +556,7 @@ def compute_orthogonal_basis(
     # Zonal metric: dx depends on cos(latitude) at each row
     actual_lats = float(center_lat) + np.asarray(y_rel, dtype=float)
     dx_arr = np.deg2rad(abs(dx_deg)) * R_EARTH * np.cos(np.deg2rad(actual_lats))
+    dx_arr[np.isclose(np.abs(actual_lats), 90.0)] = np.inf  # no zonal direction at the pole
 
     # Diagnostic — shown once per unique call site
     _center_dx_km = float(dx_arr[len(dx_arr) // 2]) / 1e3
@@ -519,24 +565,24 @@ def compute_orthogonal_basis(
         f"center_lat={center_lat}°N → "
         f"dx(center)={_center_dx_km:.1f} km, "
         f"dy={dy_m/1e3:.1f} km",
-        stacklevel=2,
+        stacklevel=3,
     )
 
-    if pv_dx_dy is not None:
-        raw_phi_def = np.asarray(pv_dx_dy, dtype=float)
+    if pv_anom_dx_dy is not None:
+        raw_phi_def = np.asarray(pv_anom_dx_dy, dtype=float)
     else:
-        raw_phi_def = compute_quadrupole_basis(pv_dx, y_rel)
+        raw_phi_def = compute_quadrupole_basis(pv_anom_dx, y_rel)
 
-    if pv_dx_dx is not None:
-        _pv_dx_dx = np.asarray(pv_dx_dx, dtype=float)
+    if pv_anom_dx_dx is not None:
+        _pv_dx_dx = np.asarray(pv_anom_dx_dx, dtype=float)
     else:
         # Per-latitude centred differences with cos(lat)-corrected dx
-        _pv_dx_dx = _ddx(np.asarray(pv_dx, dtype=float), dx_arr, periodic=False)
+        _pv_dx_dx = _ddx(np.asarray(pv_anom_dx, dtype=float), dx_arr, periodic=False)
 
-    if pv_dy_dy is not None:
-        _pv_dy_dy = np.asarray(pv_dy_dy, dtype=float)
+    if pv_anom_dy_dy is not None:
+        _pv_dy_dy = np.asarray(pv_anom_dy_dy, dtype=float)
     else:
-        _pv_dy_dy = _ddy(np.asarray(pv_dy, dtype=float), dy_m)
+        _pv_dy_dy = _ddy(np.asarray(pv_anom_dy, dtype=float), dy_m)
 
     raw_phi_strain = compute_strain_basis(_pv_dx_dx, _pv_dy_dy)
     raw_phi_lap = compute_laplacian_basis(_pv_dx_dx, _pv_dy_dy)
@@ -546,7 +592,7 @@ def compute_orthogonal_basis(
         raw_phi_lap = np.zeros_like(raw_phi_lap)
 
     # Step 2: Pre-normalize
-    raw_fields = [pv_anom, pv_dx, pv_dy, raw_phi_def, raw_phi_strain, raw_phi_lap]
+    raw_fields = [pv_anom, pv_anom_dx, pv_anom_dy, raw_phi_def, raw_phi_strain, raw_phi_lap]
     if prenorm_mode == "auto":
         # Compute scales before masking (use finite mask only)
         _finite_pre = np.isfinite(pv_anom)
@@ -558,8 +604,8 @@ def compute_orthogonal_basis(
         raise ValueError(f"Unknown prenorm_mode: {prenorm_mode!r}")
 
     phi_int = pv_anom * pn[0]
-    phi_dx_pn = pv_dx * pn[1]
-    phi_dy_pn = pv_dy * pn[2]
+    phi_dx_pn = pv_anom_dx * pn[1]
+    phi_dy_pn = pv_anom_dy * pn[2]
     phi_def = raw_phi_def * pn[3]
     phi_strain = raw_phi_strain * pn[4]
     phi_lap = raw_phi_lap * pn[5]
@@ -629,8 +675,8 @@ def compute_orthogonal_basis(
         Y_grid=Y_grid,
         geopotential=geopotential,
         raw_phi_int=pv_anom,
-        raw_phi_dx=pv_dx,
-        raw_phi_dy=pv_dy,
+        raw_phi_dx=pv_anom_dx,
+        raw_phi_dy=pv_anom_dy,
         raw_phi_def=raw_phi_def,
         raw_phi_strain=raw_phi_strain,
         raw_phi_lap=raw_phi_lap,
