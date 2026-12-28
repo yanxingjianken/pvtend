@@ -9,7 +9,7 @@ Usage::
 
     from pvtend.plotting import plot_baroclinic_tilt
     plot_baroclinic_tilt(
-        data_root="/net/flood/data2/users/x_yan/composite_blocking_tempest",
+        data_root="/path/to/event/files",
         stages=["peak"],
     )
 """

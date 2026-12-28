@@ -36,7 +36,7 @@ Programmatic::
 
     from pvtend.blowup import scan_omega_blowup
     df = scan_omega_blowup(
-        era5_w_glob="/net/flood/data2/users/x_yan/era/era5_w_*.nc",
+        era5_w_glob="/path/to/era5/era5_w_*.nc",
         level_pa=30000.0,
         threshold=25.0,
         out_csv="outputs/blowup_scan/omega_300hPa_10pa.csv",
@@ -44,8 +44,8 @@ Programmatic::
 
 CLI::
 
-    pvtend blowup-scan \\
-        --era5 '/net/flood/data2/users/x_yan/era/era5_w_*.nc' \\
+    pvtend-pipeline blowup-scan \\
+        --era5 '/path/to/era5/era5_w_*.nc' \\
         --level 300 --threshold 25.0 \\
         --out outputs/blowup_scan/omega_300hPa_10pa.csv
 """
