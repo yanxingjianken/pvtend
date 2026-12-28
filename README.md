@@ -149,9 +149,9 @@ for name in ("beta", "ax", "ay", "gamma1", "gamma2"):
 | Φ₄ = ∂²q′/∂x∂y | γ₁ (m² s⁻¹) | shear deformation |
 | Φ₅ = ∂²q′/∂x² − ∂²q′/∂y² | γ₂ (m² s⁻¹) | strain deformation |
 
-The tendency is approximated by βΦ₁ − αxΦ₂ − αyΦ₃ − γ₁Φ₄ − γ₂Φ₅. `include_lap=True`, the default of
-`compute_orthogonal_basis`, adds the Laplacian ∇²q′ (diffusion, coefficient σ) as a sixth pattern; it comes last
-in the orthogonalization, so the five coefficients stay the same. The
+The tendency is approximated by βΦ₁ − αxΦ₂ − αyΦ₃ − γ₁Φ₄ − γ₂Φ₅. These five are the default
+of `compute_orthogonal_basis`. `include_lap=True` adds the Laplacian ∇²q′ (diffusion, coefficient σ) as a sixth
+pattern; it comes last in the orthogonalization, so the five coefficients stay the same. The
 [quickstart](https://pvtend.readthedocs.io/en/latest/quickstart.html) plots every part.
 
 ### CLI Pipeline

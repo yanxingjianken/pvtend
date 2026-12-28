@@ -7,7 +7,7 @@ The five basis fields, all built from the PV anomaly q':
     Φ₄ = ∂²q'/∂x∂y                (cross-derivative deformation)
     Φ₅ = ∂²q'/∂x² − ∂²q'/∂y²      (diagonal-difference deformation)
 
-A sixth field can follow them (``include_lap``):
+A sixth field can follow them (``include_lap=True``):
     Φ₆ = ∂²q'/∂x² + ∂²q'/∂y²      (Laplacian — diffusion)
 It comes last in the orthogonalization, so the first five coefficients are
 the same with and without it.
@@ -430,7 +430,7 @@ def compute_orthogonal_basis(
     pv_anom_dx_dx_prev: np.ndarray | None = None,
     pv_anom_dy_dy_prev: np.ndarray | None = None,
     interp_alpha: float = 1.0,
-    include_lap: bool = True,
+    include_lap: bool = False,
     # Deprecated — retained for backward compatibility
     mask_negative: bool | None = None,
     mask_threshold: float | None = None,
@@ -494,8 +494,11 @@ def compute_orthogonal_basis(
         interp_alpha: Interpolation weight for the positional (current-dh) fields.
             Default 1.0 uses only the current-dh fields (no interpolation).
         include_lap: Whether to add the Laplacian (Φ₆) as a sixth basis.
-            With False the basis holds the five patterns: the Laplacian
-            field is zero and so is its coefficient σ. Default True.
+            With False (default) the basis holds the five patterns: the
+            Laplacian field is zero and so is its coefficient σ.
+
+            .. versionchanged:: 3.3
+                The default was True.
         mask_negative: *Deprecated.* Use ``mask`` instead.
         mask_threshold: *Deprecated.* Use ``mask="< <value>"`` instead.
 

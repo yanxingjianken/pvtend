@@ -672,8 +672,8 @@ way in which an anomaly changes:
    The five patterns for a round region of low PV (blue: negative, red: positive;
    north is up, each map has its own scale).
 
-``include_lap=True``, the default of :func:`compute_orthogonal_basis`, adds a sixth
-basis for diffusion, the Laplacian
+These five are the default of :func:`compute_orthogonal_basis`.  ``include_lap=True`` adds
+a sixth basis for diffusion, the Laplacian
 :math:`\Phi_6 = \partial^2 q'/\partial x^2 + \partial^2 q'/\partial y^2` (:math:`\sigma`).
 It comes last in the orthogonalisation, so the first five coefficients do not change.
 

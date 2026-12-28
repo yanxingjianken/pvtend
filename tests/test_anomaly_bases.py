@@ -115,6 +115,6 @@ def test_a_row_at_the_pole_does_not_blow_up_the_second_derivatives():
     X, Y = np.meshgrid(x, y)
     gradient = 1e-12 * np.sin(X / 9) * np.cos(Y / 25)
     basis = compute_orthogonal_basis(-1e-6 * np.exp(-(X / 20) ** 2 - (Y / 9) ** 2), gradient, gradient, x, y,
-                                     center_lat=60.0)
+                                     center_lat=60.0, include_lap=True)
     for field in (basis.phi_strain, basis.phi_lap):
         assert np.abs(field[-4:]).max() < 100 * np.abs(field[:-4]).max()

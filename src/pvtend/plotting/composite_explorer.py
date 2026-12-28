@@ -174,7 +174,7 @@ def plot_var(
     vmax: float | None = None,
     use_sig_mask: bool = True,
     mask: str | bool | None = "< 0",
-    include_lap: bool = True,
+    include_lap: bool = False,
 ) -> dict:
     """Composite + bootstrap plot for any variable(s).
 
@@ -206,7 +206,10 @@ def plot_var(
             percentile of ``|mean|`` is used.  Pass the same value to
             multiple calls to enforce a shared colour range.
         include_lap: Add the Laplacian as a sixth pattern of the projection.
-            ``False`` projects onto the five patterns.
+            ``False`` (default) projects onto the five patterns.
+
+            .. versionchanged:: 3.3
+                The default was ``True``.
 
     Returns:
         Result dict with key ``"vmax"`` (the colour-range used) and,

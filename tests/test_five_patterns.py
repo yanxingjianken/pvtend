@@ -72,6 +72,12 @@ def test_the_basis_counts_its_patterns(include_lap, count):
     assert _basis(include_lap=include_lap).n_bases == count
 
 
+def test_five_patterns_are_the_default():
+    basis = _basis()
+    assert basis.n_bases == 5
+    assert not basis.phi_lap.any()
+
+
 def test_curves_of_five_coefficients_label_the_hours_under_every_column():
     names = ("beta", "ax", "ay", "gamma1", "gamma2")
     fig = plot_coefficient_curves(np.arange(3), {k: np.ones(3) for k in names})
@@ -143,3 +149,8 @@ def test_sample_data_hold_both_deformations_and_give_them_back():
         assert abs(truth) > 0, name
         assert found[name] == pytest.approx(truth, rel=0.03), name
     assert -3e-6 < q.min() < -1e-6          # SI units, i.e. about -2 PVU
+
+
+@pytest.mark.filterwarnings("ignore")
+def test_plot_var_projects_onto_five_patterns_by_default(tmp_path, monkeypatch):
+    assert _plot_var_of_a_moving_anomaly(tmp_path, monkeypatch)["sigma"] == 0

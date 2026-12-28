@@ -152,7 +152,8 @@ coefficients.  The sample data hold the true values, so the result can be checke
 
 .. note::
 
-   ``include_lap=True``, the default of :func:`~pvtend.compute_orthogonal_basis`, adds the
+   The five patterns are the default of :func:`~pvtend.compute_orthogonal_basis`;
+   before version 3.3 it was six.  ``include_lap=True`` adds the
    Laplacian :math:`\nabla^2 q'` as a sixth pattern, for diffusion (coefficient ``sigma``).
    It comes last in the orthogonalization, so the five coefficients above stay the same.
 

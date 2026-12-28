@@ -30,7 +30,8 @@ def test_composite_explorer(tmp_path, monkeypatch):
     for i in range(3):
         np.savez(folder / f"track_{i}_x.npz", X_rel=X, Y_rel=Y, levels=np.array([250.0]),
                  pv_dt=-5 * gx, pv_anom=q, pv_anom_dx=gx, pv_anom_dy=gy)
-    plot_var("pv_dt", data_root=str(tmp_path), stage="peak", projection=True, n_boot=20, use_sig_mask=False)
+    plot_var("pv_dt", data_root=str(tmp_path), stage="peak", projection=True, n_boot=20, use_sig_mask=False,
+             include_lap=True)
     text = " ".join(t.get_text() for t in plt.gcf().findobj(matplotlib.text.Text))
     plt.close("all")
     assert "σ=" in text and " m²/s" in text and "km²/s" not in text
