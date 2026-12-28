@@ -3,7 +3,7 @@
 [![PyPI](https://img.shields.io/pypi/v/pvtend.svg)](https://pypi.org/project/pvtend/)
 [![Tests](https://github.com/yanxingjianken/pvtend/actions/workflows/test.yml/badge.svg)](https://github.com/yanxingjianken/pvtend/actions)
 [![Documentation](https://readthedocs.org/projects/pvtend/badge/?version=latest)](https://pvtend.readthedocs.io/en/latest/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/yanxingjianken/pvtend/blob/main/LICENSE)
 
 **PV tendency decomposition for atmospheric blocking, propagating anticyclones, and all synoptic-scale cyclonic event lifecycle analysis.**
 
@@ -14,13 +14,13 @@
 <table>
 <tr>
 <td width="50%" align="center">
-<img src="docs/_static/reconstruction_demo.png" alt="A PV tendency, the sum of its five parts, the residual and the five parts" width="100%"/><br/>
+<img src="https://raw.githubusercontent.com/yanxingjianken/pvtend/main/docs/_static/reconstruction_demo.png" alt="A PV tendency, the sum of its five parts, the residual and the five parts" width="100%"/><br/>
 <em>Idealized validation — the tendency of a Gaussian PV anomaly with prescribed
 intensification, propagation and deformation is decomposed into five orthogonal
 patterns and reconstructed with near-zero residual.</em>
 </td>
 <td width="50%" align="center">
-<img src="docs/_static/lifecycle_demo.gif" alt="Real blocking lifecycle decomposition" width="100%"/><br/>
+<img src="https://raw.githubusercontent.com/yanxingjianken/pvtend/main/docs/_static/lifecycle_demo.gif" alt="Real blocking lifecycle decomposition" width="100%"/><br/>
 <em>Real ERA5 blocking event (track 425) — animated lifecycle showing
 total PV on a cartopy map (left) and the five projected basis components
 (right) evolving from 13 h pre-onset to 12 h post-onset.
@@ -29,7 +29,7 @@ The PV fields are weighted averages over the 400, 300, 250 and 200 hPa levels.</
 </tr>
 <tr>
 <td colspan="2" align="center">
-<img src="docs/_static/z_lifecycle_demo.gif" alt="Geopotential-height lifecycle decomposition" width="100%"/><br/>
+<img src="https://raw.githubusercontent.com/yanxingjianken/pvtend/main/docs/_static/z_lifecycle_demo.gif" alt="Geopotential-height lifecycle decomposition" width="100%"/><br/>
 <em>The same five-basis decomposition for the 500 hPa geopotential height of
 track 425: height anomaly from the 1990–2020 hourly climatology (left) and
 the five coefficients and patterns (right). See notebook
@@ -188,7 +188,7 @@ pvtend-pipeline composite \
 ```
 
 The composite is then projected onto the five patterns in Python: see the notebook
-[`03_five_basis_projection_composite`](examples/03_five_basis_projection_composite.ipynb).
+[`03_five_basis_projection_composite`](https://github.com/yanxingjianken/pvtend/blob/main/examples/03_five_basis_projection_composite.ipynb).
 
 ## Workflow
 
@@ -338,19 +338,19 @@ Notebooks using **real ERA5 blocking event data**: per-event NPZ files under `ou
 
 | Notebook | Description |
 |----------|-------------|
-| [`00_idealized_5basis`](examples/00_idealized_5basis.ipynb) | Idealized negative Gaussian PV anomaly matching paper Figure 3: prescribed β/αx/αy/γ₁/γ₂, the five patterns, projection & reconstruction |
-| [`01_rwb_and_derivatives`](examples/01_rwb_and_derivatives.ipynb) | Grid setup, `ddx`/`ddy`/`ddp` derivatives of the PV anomaly, RWB detection on a real event |
-| [`02_helmholtz_and_qg_omega`](examples/02_helmholtz_and_qg_omega.ipynb) | 3-D Helmholtz decomposition, QG omega (LOG20 vs SP19), moist/dry ω split |
-| [`03_five_basis_projection`](examples/03_five_basis_projection.ipynb) | Five orthogonal patterns from q′ and its derivatives (Φ₁–Φ₅), project ∂q/∂t → β/αx/αy/γ₁/γ₂, lifecycle curves of one blocking event |
-| [`03_five_basis_projection_composite`](examples/03_five_basis_projection_composite.ipynb) | ↳ *Composite variant*: the same projection for the mean of many events |
-| [`03c_five_basis_cyclone`](examples/03c_five_basis_cyclone.ipynb) | ↳ *Cyclone variant*: the same projection for a cyclone near the surface (1000 hPa, q′ > 0), lifecycle + budget closure |
-| [`03z_five_basis_projection_geopotential`](examples/03z_five_basis_projection_geopotential.ipynb) | ↳ *Height variant*: the same projection for the 500 hPa **geopotential-height** anomaly z′ |
-| [`04_single_var_composite`](examples/04_single_var_composite.ipynb) | Single-variable composite explorer on pressure levels using `pvtend.plotting.plot_var` |
-| [`04i_single_var_isentropic_composite`](examples/04i_single_var_isentropic_composite.ipynb) | ↳ *Supplement*: same as 04 but on **isentropic (θ) surfaces** |
-| [`05_stacked_bar_beta`](examples/05_stacked_bar_beta.ipynb) | Stacked-bar β decomposition by PV-tendency term across lifecycle hours |
-| [`05b_grouped_terms_bootstrap`](examples/05b_grouped_terms_bootstrap.ipynb) | ↳ *Supplement*: grouped PV-tendency terms with **bootstrap resampling & significance** |
-| [`06_baroclinic_structure`](examples/06_baroclinic_structure.ipynb) | 3-D composite PV anomaly, lon–p cross-sections, 2-PVU tropopause, v′ tilt via `plot_baroclinic_tilt` |
-| [`07_facet_blocking_vs_prp`](examples/07_facet_blocking_vs_prp.ipynb) | Facet comparison of blocking vs PRP: bar charts with bootstrap significance, shared-cbar spatial maps, baroclinic tilt |
+| [`00_idealized_5basis`](https://github.com/yanxingjianken/pvtend/blob/main/examples/00_idealized_5basis.ipynb) | Idealized negative Gaussian PV anomaly matching paper Figure 3: prescribed β/αx/αy/γ₁/γ₂, the five patterns, projection & reconstruction |
+| [`01_rwb_and_derivatives`](https://github.com/yanxingjianken/pvtend/blob/main/examples/01_rwb_and_derivatives.ipynb) | Grid setup, `ddx`/`ddy`/`ddp` derivatives of the PV anomaly, RWB detection on a real event |
+| [`02_helmholtz_and_qg_omega`](https://github.com/yanxingjianken/pvtend/blob/main/examples/02_helmholtz_and_qg_omega.ipynb) | 3-D Helmholtz decomposition, QG omega (LOG20 vs SP19), moist/dry ω split |
+| [`03_five_basis_projection`](https://github.com/yanxingjianken/pvtend/blob/main/examples/03_five_basis_projection.ipynb) | Five orthogonal patterns from q′ and its derivatives (Φ₁–Φ₅), project ∂q/∂t → β/αx/αy/γ₁/γ₂, lifecycle curves of one blocking event |
+| [`03_five_basis_projection_composite`](https://github.com/yanxingjianken/pvtend/blob/main/examples/03_five_basis_projection_composite.ipynb) | ↳ *Composite variant*: the same projection for the mean of many events |
+| [`03c_five_basis_cyclone`](https://github.com/yanxingjianken/pvtend/blob/main/examples/03c_five_basis_cyclone.ipynb) | ↳ *Cyclone variant*: the same projection for a cyclone near the surface (1000 hPa, q′ > 0), lifecycle + budget closure |
+| [`03z_five_basis_projection_geopotential`](https://github.com/yanxingjianken/pvtend/blob/main/examples/03z_five_basis_projection_geopotential.ipynb) | ↳ *Height variant*: the same projection for the 500 hPa **geopotential-height** anomaly z′ |
+| [`04_single_var_composite`](https://github.com/yanxingjianken/pvtend/blob/main/examples/04_single_var_composite.ipynb) | Single-variable composite explorer on pressure levels using `pvtend.plotting.plot_var` |
+| [`04i_single_var_isentropic_composite`](https://github.com/yanxingjianken/pvtend/blob/main/examples/04i_single_var_isentropic_composite.ipynb) | ↳ *Supplement*: same as 04 but on **isentropic (θ) surfaces** |
+| [`05_stacked_bar_beta`](https://github.com/yanxingjianken/pvtend/blob/main/examples/05_stacked_bar_beta.ipynb) | Stacked-bar β decomposition by PV-tendency term across lifecycle hours |
+| [`05b_grouped_terms_bootstrap`](https://github.com/yanxingjianken/pvtend/blob/main/examples/05b_grouped_terms_bootstrap.ipynb) | ↳ *Supplement*: grouped PV-tendency terms with **bootstrap resampling & significance** |
+| [`06_baroclinic_structure`](https://github.com/yanxingjianken/pvtend/blob/main/examples/06_baroclinic_structure.ipynb) | 3-D composite PV anomaly, lon–p cross-sections, 2-PVU tropopause, v′ tilt via `plot_baroclinic_tilt` |
+| [`07_facet_blocking_vs_prp`](https://github.com/yanxingjianken/pvtend/blob/main/examples/07_facet_blocking_vs_prp.ipynb) | Facet comparison of blocking vs PRP: bar charts with bootstrap significance, shared-cbar spatial maps, baroclinic tilt |
 
 ## Testing
 
@@ -383,4 +383,4 @@ If you use this package in your research, please cite:
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](https://github.com/yanxingjianken/pvtend/blob/main/LICENSE).
